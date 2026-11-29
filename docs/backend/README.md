@@ -14,6 +14,8 @@
 
 ดู [เตรียม HTTPS staging และทดสอบห้องเรียน 50 สมาชิก](classroom-staging.md) สำหรับไฟล์ deploy, CAPTCHA, Auth และขั้นตอนทดสอบจากมือถือ
 
+ดู [SQL bootstrap สำหรับ Supabase staging ใหม่](staging-bootstrap.md) สำหรับลำดับรันและ rollback โดยคง object ของ Supabase เดิม
+
 ## Phase 1: ชุดทดสอบและ schema baseline
 
 ดู [คู่มือ Phase 1](phase1/README.md) สำหรับเครื่องมือ export แบบอ่านอย่างเดียว,

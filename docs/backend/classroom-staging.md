@@ -17,17 +17,12 @@ GitHub Pages และเกมคนเดียวใช้ URL และเ�
 
 ## สิ่งที่เจ้าของโปรเจกต์ต้องทำหลังอนุมัติ staging
 
-1. เลือก Supabase staging ที่แยกจาก `math24-advanced-dev` ตรวจโควตา Free
-   ก่อนสร้าง ใช้ schema bootstrap สำหรับ staging ที่ได้รับอนุมัติและผ่าน review
-   ไฟล์ baseline ที่ได้รับในงานก่อนหน้านี้ใช้เฉพาะ Local ตามข้อกำหนดเดิม
-   สำรอง schema/ACL ของ staging แล้วตรวจและ apply migration ตามลำดับในช่วงไม่มีรอบค้าง
-   ตัว guard ในไฟล์ `local-*.sql` ตรวจ marker เฉพาะ Local จึงต้องจัดทำ
-   precondition ของ staging จาก schema และ revision ที่ตรวจจริงก่อน apply
-   [ลำดับ migration และ rollback](online-rollout.md)
-2. เพิ่ม migration [local-classroom-release.sql](migrations/local-classroom-release.sql)
-   หลัง `local-authoritative-match.sql` เพื่อเปิด RPC ออกคำเชิญแบบชุดและ RPC
-   อ่านสถานะ/อันดับสำหรับ polling ในครั้งเดียว ก่อน release ให้ตรวจ grants
-   ของทั้งสอง RPC และคง RPC บันทึกคะแนน/seed ไว้เฉพาะ server role
+1. ใช้ Supabase staging ที่แยกจาก `math24-advanced-dev` ตรวจว่า PostgreSQL,
+   Data API และ `ensure_rls` พร้อม ใช้ bootstrap สำหรับฐานใหม่และเก็บ
+   baseline ต้นฉบับไว้ในขอบเขต Local [วิธีรัน staging SQL](staging-bootstrap.md)
+2. รัน preflight, install และ verify จากชุด staging ตามลำดับ ชุด install
+   รวม migration ของห้อง อันดับ คำเชิญ ระบบแข่งขัน และ classroom release
+   พร้อมตรวจ grants ใน transaction เดียว
 3. ใน Render เลือก **Web Service → Docker → Free** ใช้ repository นี้และ commit
    ที่ได้รับอนุมัติ ตั้ง root เป็นราก repo, Dockerfile path เป็น `./Dockerfile`,
    health-check path เป็น `/healthz` และปิด auto-deploy ก่อนอนุมัติ

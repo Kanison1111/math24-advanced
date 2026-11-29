@@ -76,11 +76,10 @@ UI mapping ต้องมี `"hostRole": "host_role"` ใน `rooms`
 
 ## แผนเปิดบริการและ rollback
 
-1. เก็บ snapshot และนิยาม DDL/ACL เดิมจาก environment ที่ได้รับอนุญาต
-   ให้ reviewer ตรวจ migration สี่ไฟล์ตามลำดับบน staging ที่อนุญาตก่อน
-   เปลี่ยน guard ของ Local harness เป็น migration precondition ที่ตรวจ
-   schema และ revision ของปลายทางจริง ขณะ rollout ให้รอให้รอบเดิมจบ
-   และปิดการเปิดรอบใหม่ก่อน apply
+1. สำหรับ Supabase staging ใหม่ให้ใช้ [ชุด staging bootstrap](staging-bootstrap.md)
+   ซึ่งรวม migration ทั้งห้าและตรวจ schema จริงก่อน apply เก็บหลักฐาน
+   DDL/ACL ต้นทางจาก environment ที่ได้รับอนุญาตก่อน ขณะ rollout
+   รอให้รอบเดิมจบและปิดการเปิดรอบใหม่ก่อนเปลี่ยน backend
 2. ใช้ Node 22 ขึ้นไปหลัง HTTPS reverse proxy ที่จำกัด request/schema
    และ preserve `Host` ตั้ง `MATH24_ONLINE_ORIGIN` ให้ตรง URL สาธารณะ
    และ `MATH24_ONLINE_SUPABASE_URL` ให้ตรง origin ของ Supabase ที่อนุญาต
