@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/security'))
-from local_db import Blocked, CONTAINER, LocalDB, SqlError, ident, literal, validate_container
+from local_db import Blocked, CONTAINER, LocalDB, STAGING_PROJECT, SqlError, ident, literal, validate_container
 from review_baseline import findings
 from run_security import validate_contract
 from restore_baseline import local_restore_sql, validate_restore_text
@@ -120,6 +120,7 @@ class HarnessGuards(unittest.TestCase):
     def test_sql_errors_keep_state_and_suppress_server_details(self, run):
         run.return_value = subprocess.CompletedProcess([], 1, '', 'ERROR:  42501\nsecret details')
         db = object.__new__(LocalDB)
+        db.container = CONTAINER
         with self.assertRaises(SqlError) as caught:
             db.execute('SELECT 1')
         self.assertEqual(caught.exception.state, '42501')
@@ -131,12 +132,31 @@ class HarnessGuards(unittest.TestCase):
     @patch('local_db.subprocess.run')
     def test_actor_is_scoped_to_one_transaction(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, '[]\n', '')
-        object.__new__(LocalDB).execute('SELECT 1', actor='00000000-0000-4000-8000-000000000001')
+        db = object.__new__(LocalDB)
+        db.container = CONTAINER
+        db.execute('SELECT 1', actor='00000000-0000-4000-8000-000000000001')
         sql = run.call_args.kwargs['input']
         self.assertTrue(sql.startswith('BEGIN;'))
         self.assertIn('SET LOCAL ROLE "authenticated"', sql)
         self.assertIn('request.jwt.claims', sql)
         self.assertTrue(sql.endswith(';COMMIT;'))
+
+    def test_staging_lab_requires_an_explicit_local_target(self):
+        info = self.info()
+        info["Name"] = "/supabase_db_" + STAGING_PROJECT
+        info["Config"]["Labels"]["com.supabase.cli.project"] = STAGING_PROJECT
+        validate_container(info, STAGING_PROJECT)
+        with self.assertRaises(Blocked):
+            validate_container(info)
+        with self.assertRaises(Blocked):
+            validate_container(info, "unapproved-project")
+
+    def test_staging_install_artifacts_are_current(self):
+        check = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "scripts/security/build_staging_sql.py"), "--check"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr)
 
     @patch('local_db.subprocess.run')
     def test_absent_local_supabase_is_blocked_not_skipped(self, run):

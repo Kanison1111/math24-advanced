@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import unittest
 import uuid
-from local_db import Blocked, LocalDB, SqlError, ident, literal
+from local_db import Blocked, LocalDB, STAGING_PROJECT, SqlError, ident, literal
 
 TABLES = ('math24_rooms', 'math24_room_members', 'math24_join_limits')
 DB = CONTRACT = None
@@ -49,11 +49,14 @@ def validate_contract(contract):
         raise Blocked('Abuse fixtures are deliberately bounded to small bursts')
 
 
-def preflight(db, cfg):
+def preflight(db, cfg, staging_bootstrap=False):
     db.preflight_auth()
-    marker = db.rows('SELECT sha256, verified FROM math24_security_harness.baseline')
-    if marker != [{'sha256': cfg['baseline_sha256'], 'verified': True}]:
-        raise Blocked('Contract and restored baseline hashes differ')
+    if staging_bootstrap:
+        db.verify_staging_install()
+    else:
+        marker = db.rows('SELECT sha256, verified FROM math24_security_harness.baseline')
+        if marker != [{'sha256': cfg['baseline_sha256'], 'verified': True}]:
+            raise Blocked('Contract and restored baseline hashes differ')
     for table in TABLES:
         columns = db.rows('SELECT column_name FROM information_schema.columns WHERE table_schema=\'public\' AND table_name=' + literal(table))
         actual = {r['column_name'] for r in columns}
@@ -382,11 +385,13 @@ def main():
     global DB, CONTRACT
     p = argparse.ArgumentParser()
     p.add_argument('--contract', type=Path, required=True)
+    p.add_argument('--staging-bootstrap', action='store_true',
+                   help='Test the standalone staging install in the dedicated fresh Local project')
     args = p.parse_args()
     CONTRACT = json.loads(args.contract.read_text())
     validate_contract(CONTRACT)
-    DB = LocalDB()
-    preflight(DB, CONTRACT)
+    DB = LocalDB(STAGING_PROJECT) if args.staging_bootstrap else LocalDB()
+    preflight(DB, CONTRACT, staging_bootstrap=args.staging_bootstrap)
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(SecurityTests)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     print('SQL fixture identities only: Auth HTTP, CAPTCHA, Realtime and real signup abuse NOT TESTED.')

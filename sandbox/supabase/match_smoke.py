@@ -12,7 +12,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from sandbox.supabase.preview import config_for, verify_local_mapping
 from sandbox.supabase.smoke import create_room, join_room, participant, preview
-from scripts.security.local_db import LocalDB, literal
+from scripts.security.local_db import LocalDB, STAGING_PROJECT, literal
 
 
 def solve(cards):
@@ -191,6 +191,8 @@ def main():
                         help="Use the match service itself as the browser site")
     parser.add_argument("--https-site", help="Run against an HTTPS loopback reverse proxy")
     parser.add_argument("--certificate-spki", help="Base64 SPKI digest of the local test certificate")
+    parser.add_argument("--staging-bootstrap", action="store_true",
+                        help="Verify the standalone install in the dedicated fresh Local Supabase project")
     args = parser.parse_args()
     if args.https_site and not re.fullmatch(r"https://127\.0\.0\.1:[0-9]{1,5}", args.https_site):
         parser.error("--https-site accepts only an HTTPS loopback origin")
@@ -203,8 +205,11 @@ def main():
         mapping,
         match_url=os.environ.get("MATH24_LOCAL_MATCH_URL", "http://127.0.0.1:8767"),
     )
-    db = LocalDB()
-    verify_local_mapping(db, config, mapping["baseline_sha256"])
+    db = LocalDB(STAGING_PROJECT) if args.staging_bootstrap else LocalDB()
+    if args.staging_bootstrap:
+        db.verify_staging_install()
+    else:
+        verify_local_mapping(db, config, mapping["baseline_sha256"])
     target = args.https_site or (config["matchUrl"] if args.hosted_loopback else None)
     site = nullcontext(target) if target else preview(config)
     browser_args = (
