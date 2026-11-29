@@ -25,7 +25,7 @@ def validate_container(info):
     if info.get('Config', {}).get('Labels', {}).get('com.supabase.cli.project') != PROJECT:
         raise Blocked('Container must belong to the dedicated Local Supabase project')
     image = info.get('Config', {}).get('Image', '')
-    if not image.startswith(('supabase/postgres:', 'public.ecr.aws/supabase/postgres:')):
+    if not image.startswith(('supabase/postgres:', 'public.ecr.aws/supabase/postgres:', 'ghcr.io/supabase/postgres:')):
         raise Blocked('Expected an official Local Supabase Postgres image')
 
 
@@ -46,8 +46,11 @@ class LocalDB:
             raise Blocked('Dedicated Local Supabase is absent; no database tests ran')
         validate_container(json.loads(proc.stdout)[0])
 
-    def execute(self, statement, actor=None, unauthenticated=False):
+    def execute(self, statement, actor=None, unauthenticated=False, restoring=False):
         # Explicit Unix socket + fixed database: no DSN, PGHOST or remote URL accepted.
+        if restoring and (actor is not None or unauthenticated):
+            raise Blocked('Schema restore must be separate from actor SQL')
+        username = 'supabase_admin' if restoring else 'postgres'
         prefix = ''
         if actor is not None or unauthenticated:
             claims = {'role': 'authenticated', 'sub': actor, 'is_anonymous': True} if actor else {}
@@ -56,7 +59,7 @@ class LocalDB:
                       'SET LOCAL ROLE ' + ident(role) + ';')
         proc = subprocess.run([
             'docker', 'exec', '-i', CONTAINER, 'psql', '-X', '-qAt',
-            '--host=/var/run/postgresql', '--username=postgres', '--dbname=postgres',
+            '--host=/var/run/postgresql', '--username=' + username, '--dbname=postgres',
             '--set=ON_ERROR_STOP=1', '--set=VERBOSITY=sqlstate',
         ], input="BEGIN; SET LOCAL statement_timeout='12s'; SET LOCAL lock_timeout='5s';"
            + prefix + statement + ';COMMIT;', capture_output=True, text=True, timeout=30)
