@@ -1,0 +1,115 @@
+'use strict';
+
+function createSupabaseLobbyTransport(client, fields) {
+  const roomFields = Object.entries(fields.rooms).map(([alias, column]) => alias + ':' + column);
+  const memberFields = Object.entries(fields.members).map(([alias, column]) => alias + ':' + column);
+  const myMembership = 'mine:math24_room_members!inner(' + fields.members.actor + ')';
+  const roster = 'members:math24_room_members(' + memberFields.join(',') + ')';
+  const selection = [...roomFields, roster, myMembership].join(',');
+
+  async function session() {
+    const {data, error} = await client.auth.getSession();
+    if (error) throw new Error('session_required');
+    return data.session;
+  }
+
+  async function readRoom(identity) {
+    if (!identity) return null;
+    const {data, error} = await client.from('math24_rooms').select(selection)
+      .eq('mine.' + fields.members.actor, identity.user.id).limit(2);
+    if (error) throw new Error('snapshot_unavailable');
+    if (!Array.isArray(data)) throw new Error('unexpected_contract');
+    if (data.length === 0) return null;
+    if (data.length > 1) throw new Error('multiple_rooms');
+
+    const {members: rows, mine, status, mixEasy, mixMedium, mixHard, ownerId, ...room} = data[0];
+    const phase = status === 'started' ? 'running' : status;
+    const mix = [mixEasy ?? 0, mixMedium ?? 0, mixHard ?? 0];
+    if (!['waiting', 'running'].includes(phase) || !Array.isArray(rows)
+        || !rows.some(row => row?.actor === identity.user.id)
+        || !rows.every(row => typeof row?.actor === 'string' && typeof row.name === 'string'
+          && typeof row.ready === 'boolean')
+        || typeof ownerId !== 'string' || typeof room.name !== 'string'
+        || !Number.isInteger(room.count) || !Number.isInteger(room.duration)
+        || !['easy', 'medium', 'hard', 'mixed'].includes(room.difficulty)
+        || !mix.every(value => Number.isInteger(value) && value >= 0)
+        || typeof room.id !== 'string' || !/^[0-9]{6}$/.test(room.code)
+        || !['live', 'final'].includes(room.ranking) || !['basic', 'advanced'].includes(room.mode)) {
+      throw new Error('unexpected_contract');
+    }
+    const owner = ownerId === identity.user.id;
+    const members = rows.map(row => ({
+      name: row.name, ready: row.ready === true, owner: row.actor === ownerId,
+      self: row.actor === identity.user.id, observer: false,
+    }));
+    return {
+      id: room.id, code: room.code, name: room.name, count: room.count, duration: room.duration,
+      difficulty: room.difficulty, ranking: room.ranking, mode: room.mode,
+      phase, mix, owner, members, hostRole: 'player',
+      canStart: owner && phase === 'waiting' && members.length >= 2 && members.every(member => member.ready),
+      results: null,
+    };
+  }
+
+  async function mutate(action, payload, identity) {
+    if (!identity) throw new Error('session_required');
+    let args;
+    if (action === 'create') {
+      if (payload.hostRole !== 'player') throw new Error('unsupported_operation');
+      args = {
+        p_name: payload.name, p_question_count: payload.count, p_duration_minutes: payload.duration,
+        p_mode: payload.mode, p_difficulty: payload.difficulty, p_ranking_mode: payload.ranking,
+        p_mix_easy: payload.mix[0], p_mix_medium: payload.mix[1], p_mix_hard: payload.mix[2],
+      };
+    } else if (action === 'join') {
+      args = {p_code: payload.code, p_nickname: payload.nickname};
+    } else if (['ready', 'start', 'leave'].includes(action)) {
+      args = {p_room_id: payload.room};
+      if (action === 'ready') args.p_ready = payload.ready;
+    } else {
+      throw new Error('unsupported_operation');
+    }
+
+    const rpc = {
+      create: 'math24_create_room', join: 'math24_join_room', ready: 'math24_set_ready',
+      start: 'math24_start_room', leave: 'math24_leave_room',
+    }[action];
+    if (['create', 'join'].includes(action) && await readRoom(identity)) {
+      throw new Error('already_in_room');
+    }
+    const {data, error, status} = await client.rpc(rpc, args);
+    if (status === 429) throw new Error('rate_limited');
+    if (error && (!status || status >= 500)) throw new Error('request_unconfirmed');
+    if (error || data === false) throw new Error(action === 'join' ? 'room_unavailable' : 'rpc_denied');
+
+    // RLS, membership and room state are authoritative. Do not derive a room
+    // from the create/join JSON before the real response contract is verified.
+    const next = await readRoom(identity);
+    if (action === 'create' && !next?.owner) throw new Error('rpc_denied');
+    if (action === 'join' && next?.code !== payload.code) throw new Error('room_unavailable');
+    if (action === 'leave' && next?.id === payload.room) throw new Error('rpc_denied');
+    if (['ready', 'start'].includes(action) && (
+      next?.id !== payload.room || (action === 'ready'
+        ? next.members.find(member => member.self)?.ready !== payload.ready
+        : next.phase !== 'running')
+    )) throw new Error('request_unconfirmed');
+    return next;
+  }
+
+  return {
+    async request(action, payload) {
+      const identity = await session();
+      if (action === 'session') {
+        if (!identity) {
+          const {error} = await client.auth.signInAnonymously();
+          if (error) throw new Error(error.status === 429 ? 'rate_limited' : 'auth_unavailable');
+        }
+        return null;
+      }
+      if (action === 'room') return readRoom(identity);
+      return mutate(action, payload, identity);
+    },
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = {createSupabaseLobbyTransport};
