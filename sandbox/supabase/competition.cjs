@@ -111,6 +111,12 @@ function serveMatch({admin, publicClient, port, origin: siteOrigin, assets}) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (req.method === 'GET' && req.url === '/healthz') {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.end('ok');
+      return;
+    }
     if (safeHost && req.method === 'GET' && assets?.has(req.url)) {
       const {type, content} = assets.get(req.url);
       res.setHeader('Content-Type', type + '; charset=utf-8');
@@ -188,7 +194,7 @@ function validKey(key, role) {
 async function main() {
   const onlineOrigin = process.env.MATH24_ONLINE_ORIGIN;
   const localSite = process.env.MATH24_LOCAL_SERVE_SITE === '1';
-  const port = Number(process.env.MATH24_MATCH_PORT || 8767);
+  const port = Number(process.env.PORT || process.env.MATH24_MATCH_PORT || 8767);
   const origin = onlineOrigin || (localSite ? 'http://127.0.0.1:' + port : null);
   const url = onlineOrigin
     ? process.env.MATH24_ONLINE_SUPABASE_URL
@@ -201,18 +207,22 @@ async function main() {
       || !validKey(publicKey, 'anon') || !validKey(serverKey, 'service_role')) {
     throw new Error('Configure a project URL and distinct public and server role keys.');
   }
-  const assets = origin ? hostedSite({supabaseUrl: url, publicKey, origin}) : null;
+  const turnstileSiteKey = process.env.MATH24_TURNSTILE_SITE_KEY;
+  if (turnstileSiteKey && !/^[A-Za-z0-9_-]{8,128}$/.test(turnstileSiteKey)) {
+    throw new Error('Invalid Turnstile public site key.');
+  }
+  const assets = origin ? hostedSite({supabaseUrl: url, publicKey, origin, turnstileSiteKey}) : null;
   const config = {auth: {persistSession: false, autoRefreshToken: false}, db: {retry: false, timeout: 5000}};
   const admin = createClient(url, serverKey, config);
   const publicClient = createClient(url, publicKey, config);
   await rpc(admin, 'math24_seed_puzzles', {p_puzzles: buildBank()});
-  serveMatch({admin, publicClient, port, origin, assets}).listen(port, '127.0.0.1', () => {
-    process.stdout.write('Math 24 match service is listening on loopback.\n');
+  serveMatch({admin, publicClient, port, origin, assets}).listen(port, onlineOrigin ? '0.0.0.0' : '127.0.0.1', () => {
+    process.stdout.write('Math 24 match service is ready.\n');
   });
 }
 
 if (require.main === module) main().catch(() => {
-  process.stderr.write('Could not initialize the Local Supabase match service. Check the reviewed migration and service configuration.\n');
+  process.stderr.write('Could not initialize the Math 24 match service. Check the reviewed migration and service configuration.\n');
   process.exitCode = 1;
 });
 module.exports = {buildBank};

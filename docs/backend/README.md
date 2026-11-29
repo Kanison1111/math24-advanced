@@ -12,6 +12,8 @@
 
 ดู [ระบบแข่งขันออนไลน์และแผน rollout/rollback](online-rollout.md) สำหรับงานเพิ่มเติมใน Draft PR #24
 
+ดู [เตรียม HTTPS staging และทดสอบห้องเรียน 50 สมาชิก](classroom-staging.md) สำหรับไฟล์ deploy, CAPTCHA, Auth และขั้นตอนทดสอบจากมือถือ
+
 ## Phase 1: ชุดทดสอบและ schema baseline
 
 ดู [คู่มือ Phase 1](phase1/README.md) สำหรับเครื่องมือ export แบบอ่านอย่างเดียว,
