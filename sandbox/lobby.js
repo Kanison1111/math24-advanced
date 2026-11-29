@@ -4,6 +4,7 @@
   const createForm = $('create-form');
   const useSupabase = document.body.dataset.lobbyBackend === 'supabase';
   let transport;
+  let canChooseHostRole = !useSupabase;
   if (useSupabase) {
     const config = globalThis.math24SupabaseConfig;
     if (!config || !globalThis.supabase || typeof createSupabaseLobbyTransport !== 'function') {
@@ -15,13 +16,15 @@
       db: {retry: false, timeout: 5000},
     });
     transport = createSupabaseLobbyTransport(client, config.fields);
-    for (const field of ['nickname', 'hostRole']) {
+    canChooseHostRole = Boolean(config.fields.rooms.hostRole);
+    for (const field of canChooseHostRole ? ['nickname'] : ['nickname', 'hostRole']) {
       const control = createForm.elements[field];
       control.disabled = true;
       control.closest('label').hidden = true;
     }
     document.querySelector('.notice').textContent =
-      'ห้องทดสอบ Local Supabase · เจ้าของเข้าร่วมในฐานะผู้เล่น รอบนี้รองรับสร้าง เข้าห้อง พร้อม และเริ่มห้อง ส่วนคะแนนและบทบาทผู้ดูรอการตรวจ schema';
+      'ห้องทดสอบ Local Supabase · สร้าง เข้าห้อง และเริ่มรอบได้ในสภาพแวดล้อมทดสอบ ขณะนี้ยังไม่มีคะแนนการแข่งขัน' +
+      (canChooseHostRole ? '' : ' เจ้าของห้องเข้าร่วมในฐานะผู้เล่น');
   }
   const difficulty = {easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก', mixed: 'ผสม'};
   const messages = {
@@ -103,7 +106,7 @@
         const label = [member.name, member.owner && 'เจ้าของห้อง', member.self && 'คุณ'].filter(Boolean);
         return row(label.join(' · '), member.observer ? 'ผู้ดูการแข่งขัน' : member.ready ? 'พร้อม' : 'ยังไม่พร้อม');
       }));
-      $('ready').hidden = !waiting || me.observer;
+      $('ready').hidden = !waiting || me.observer || room.canSetReady === false;
       setText('ready', me.ready ? 'ยกเลิกพร้อม' : 'พร้อมแข่งขัน');
       $('start').hidden = !waiting || !room.owner;
       $('finish').hidden = useSupabase || room.phase !== 'running' || !room.owner;
@@ -204,7 +207,7 @@
     }
     mutate('create', {
       name: form.name, nickname: form.nickname, mode: form.mode,
-      difficulty: form.difficulty, ranking: form.ranking, hostRole: useSupabase ? 'player' : form.hostRole,
+      difficulty: form.difficulty, ranking: form.ranking, hostRole: canChooseHostRole ? form.hostRole : 'player',
       count, duration: Number(form.duration), mix,
     });
   };

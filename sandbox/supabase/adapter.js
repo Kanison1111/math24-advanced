@@ -1,6 +1,7 @@
 'use strict';
 
 function createSupabaseLobbyTransport(client, fields) {
+  const hostRoles = Boolean(fields.rooms.hostRole);
   const roomFields = Object.entries(fields.rooms).map(([alias, column]) => alias + ':' + column);
   const memberFields = Object.entries(fields.members).map(([alias, column]) => alias + ':' + column);
   const myMembership = 'mine:math24_room_members!inner(' + fields.members.actor + ')';
@@ -22,10 +23,10 @@ function createSupabaseLobbyTransport(client, fields) {
     if (data.length === 0) return null;
     if (data.length > 1) throw new Error('multiple_rooms');
 
-    const {members: rows, mine, status, mixEasy, mixMedium, mixHard, ownerId, ...room} = data[0];
+    const {members: rows, status, hostRole = 'player', mixEasy, mixMedium, mixHard, ownerId, ...room} = data[0];
     const phase = status === 'started' ? 'running' : status;
     const mix = [mixEasy ?? 0, mixMedium ?? 0, mixHard ?? 0];
-    if (!['waiting', 'running'].includes(phase) || !Array.isArray(rows)
+    if (!['waiting', 'running', 'finished'].includes(phase) || !['player', 'observer'].includes(hostRole) || !Array.isArray(rows)
         || !rows.some(row => row?.actor === identity.user.id)
         || !rows.every(row => typeof row?.actor === 'string' && typeof row.name === 'string'
           && typeof row.ready === 'boolean')
@@ -40,13 +41,16 @@ function createSupabaseLobbyTransport(client, fields) {
     const owner = ownerId === identity.user.id;
     const members = rows.map(row => ({
       name: row.name, ready: row.ready === true, owner: row.actor === ownerId,
-      self: row.actor === identity.user.id, observer: false,
+      self: row.actor === identity.user.id, observer: row.actor === ownerId && hostRole === 'observer',
     }));
+    const competitors = members.filter(member => !member.observer);
     return {
       id: room.id, code: room.code, name: room.name, count: room.count, duration: room.duration,
       difficulty: room.difficulty, ranking: room.ranking, mode: room.mode,
-      phase, mix, owner, members, hostRole: 'player',
-      canStart: owner && phase === 'waiting' && members.length >= 2 && members.every(member => member.ready),
+      phase, mix, owner, members, hostRole,
+      canSetReady: hostRoles || !owner,
+      canStart: owner && phase === 'waiting' && competitors.length >= 2
+        && competitors.every(member => member.ready),
       results: null,
     };
   }
@@ -55,12 +59,13 @@ function createSupabaseLobbyTransport(client, fields) {
     if (!identity) throw new Error('session_required');
     let args;
     if (action === 'create') {
-      if (payload.hostRole !== 'player') throw new Error('unsupported_operation');
+      if (!hostRoles && payload.hostRole !== 'player') throw new Error('unsupported_operation');
       args = {
         p_name: payload.name, p_question_count: payload.count, p_duration_minutes: payload.duration,
         p_mode: payload.mode, p_difficulty: payload.difficulty, p_ranking_mode: payload.ranking,
         p_mix_easy: payload.mix[0], p_mix_medium: payload.mix[1], p_mix_hard: payload.mix[2],
       };
+      if (hostRoles) args.p_host_role = payload.hostRole;
     } else if (action === 'join') {
       args = {p_code: payload.code, p_nickname: payload.nickname};
     } else if (['ready', 'start', 'leave'].includes(action)) {
@@ -82,11 +87,19 @@ function createSupabaseLobbyTransport(client, fields) {
     if (error && (!status || status >= 500)) throw new Error('request_unconfirmed');
     if (error || data === false) throw new Error(action === 'join' ? 'room_unavailable' : 'rpc_denied');
 
-    // RLS, membership and room state are authoritative. Do not derive a room
-    // from the create/join JSON before the real response contract is verified.
+    if (['create', 'join'].includes(action)) {
+      if (data?.ok === false) {
+        if (data.error === 'rate_limited') throw new Error('rate_limited');
+        if (data.error === 'auth_required') throw new Error('session_required');
+        if (['invalid_settings', 'invalid_input'].includes(data.error)) throw new Error('invalid_input');
+        throw new Error(action === 'join' ? 'room_unavailable' : 'rpc_denied');
+      }
+      if (data?.ok !== true || typeof data.room_id !== 'string') throw new Error('unexpected_contract');
+    }
+    // Fetch a fresh RLS-scoped snapshot instead of displaying RPC response data.
     const next = await readRoom(identity);
-    if (action === 'create' && !next?.owner) throw new Error('rpc_denied');
-    if (action === 'join' && next?.code !== payload.code) throw new Error('room_unavailable');
+    if (action === 'create' && (!next?.owner || next.id !== data.room_id)) throw new Error('rpc_denied');
+    if (action === 'join' && (next?.code !== payload.code || next.id !== data.room_id)) throw new Error('room_unavailable');
     if (action === 'leave' && next?.id === payload.room) throw new Error('rpc_denied');
     if (['ready', 'start'].includes(action) && (
       next?.id !== payload.room || (action === 'ready'

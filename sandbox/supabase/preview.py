@@ -46,6 +46,10 @@ def config_for(url, key, mapping):
     fields = {}
     for name, expected in (("rooms", ROOM_KEYS), ("members", MEMBER_KEYS)):
         columns = mapping.get(name)
+        if name == "rooms" and isinstance(columns, dict) and "hostRole" in columns:
+            expected = expected | {"hostRole"}
+            if columns["hostRole"] != "host_role":
+                raise ValueError("Use host_role only after applying the reviewed local migration.")
         if not isinstance(columns, dict) or set(columns) != expected or any(
             not isinstance(column, str) or not re.fullmatch(r"[a-z_][a-z0-9_]*", column)
             for column in columns.values()
