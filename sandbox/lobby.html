@@ -17,6 +17,11 @@
   <p id="status" role="status">กำลังตรวจสอบห้องเดิม…</p>
   <p id="error" role="alert"></p>
   <div id="setup" hidden>
+    <div id="signup-challenge" hidden>
+      <p>ยืนยันว่าเป็นมนุษย์ก่อนสร้างหรือเข้าร่วมห้องครั้งแรก</p>
+      <div id="signup-widget"></div>
+      <p id="signup-feedback" role="status"></p>
+    </div>
     <nav aria-label="เมนูห้องแข่งขัน">
       <button id="create-tab" aria-current="page">สร้างห้อง</button>
       <button id="join-tab">เข้าร่วมห้อง</button>
@@ -74,6 +79,13 @@
       <button id="issue-invite">ออกคำเชิญใช้ครั้งเดียว</button>
       <label id="issued-invite-field" hidden>ส่งคำเชิญนี้ให้ผู้เล่นพร้อมรหัสห้อง
         <input id="issued-invite" readonly>
+      </label>
+      <form id="invite-batch-form" hidden>
+        <label>จำนวนคำเชิญ (1–49)<input id="invite-count" type="number" min="1" max="49" value="30" required></label>
+        <button id="issue-batch">สร้างชุดคำเชิญ</button>
+      </form>
+      <label id="invite-links-field" hidden>ส่งลิงก์คนละหนึ่งรายการ ใช้ได้ครั้งเดียวภายใน 15 นาที
+        <textarea id="invite-links" rows="5" readonly></textarea>
       </label>
     </div>
     <section id="match" hidden aria-labelledby="match-title">

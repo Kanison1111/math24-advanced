@@ -140,10 +140,22 @@ def final_round(browser, url, db):
         fourth.locator("#join-form [name=code]").fill(code)
         fourth.locator("#join").click()
         expect(fourth.locator("#error")).to_contain_text("คำเชิญใช้ครั้งเดียว")
-        host.locator("#issue-invite").click()
-        expect(host.locator("#issued-invite")).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
-        invite = host.locator("#issued-invite").input_value()
-        fourth.locator("#join-form [name=invite]").fill(invite)
+        if host.locator("#invite-batch-form").is_visible():
+            host.locator("#invite-count").fill("2")
+            host.locator("#issue-batch").click()
+            expect(host.locator("#invite-links")).not_to_have_value("")
+            links = host.locator("#invite-links").input_value().splitlines()
+            assert len(links) == len(set(links)) == 2
+            fourth.goto(links[0])
+            expect(fourth.locator("#join-form [name=code]")).to_have_value(code)
+            expect(fourth.locator("#join-form [name=invite]")).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
+            assert not fourth.evaluate("location.hash")
+            fourth.locator("#join-form [name=nickname]").fill("ผู้เล่น 4")
+        else:
+            host.locator("#issue-invite").click()
+            expect(host.locator("#issued-invite")).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
+            invite = host.locator("#issued-invite").input_value()
+            fourth.locator("#join-form [name=invite]").fill(invite)
         fourth.locator("#join").click()
         expect(fourth.locator("#lobby-code")).to_have_text(code)
 
@@ -177,7 +189,13 @@ def main():
     parser.add_argument("--mapping", type=Path, required=True)
     parser.add_argument("--hosted-loopback", action="store_true",
                         help="Use the match service itself as the browser site")
+    parser.add_argument("--https-site", help="Run against an HTTPS loopback reverse proxy")
+    parser.add_argument("--certificate-spki", help="Base64 SPKI digest of the local test certificate")
     args = parser.parse_args()
+    if args.https_site and not re.fullmatch(r"https://127\.0\.0\.1:[0-9]{1,5}", args.https_site):
+        parser.error("--https-site accepts only an HTTPS loopback origin")
+    if args.certificate_spki and not args.https_site:
+        parser.error("--certificate-spki requires the HTTPS loopback fixture")
     mapping = json.loads(args.mapping.read_text())
     config = config_for(
         os.environ.get("MATH24_LOCAL_SUPABASE_URL", "http://127.0.0.1:54321"),
@@ -187,9 +205,13 @@ def main():
     )
     db = LocalDB()
     verify_local_mapping(db, config, mapping["baseline_sha256"])
-    site = nullcontext(config["matchUrl"]) if args.hosted_loopback else preview(config)
+    target = args.https_site or (config["matchUrl"] if args.hosted_loopback else None)
+    site = nullcontext(target) if target else preview(config)
+    browser_args = (
+        ["--ignore-certificate-errors-spki-list=" + args.certificate_spki] if args.certificate_spki else []
+    )
     with site as url, sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
+        browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=browser_args)
         live_round(browser, url)
         print("PASS: player host, real Live scoring and hints, replay/privileged RPC rejection, all players finish.", flush=True)
         final_round(browser, url, db)

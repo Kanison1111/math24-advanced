@@ -13,3 +13,8 @@
 .match-keys { margin: 0 0 12px; }
 #admission, #match { border-top: 1px solid #ddd; margin-top: 16px; padding-top: 8px; }
 #issued-invite-field { margin-top: 12px; }
+
+#invite-batch-form { margin-top: 16px; }
+#invite-batch-form input { max-width: 12rem; }
+#invite-links-field { margin-top: 12px; }
+#invite-links { width: 100%; font: inherit; resize: vertical; }

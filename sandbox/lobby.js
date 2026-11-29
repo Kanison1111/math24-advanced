@@ -7,6 +7,8 @@
   let canChooseHostRole = !useSupabase;
   let matchEnabled = false;
   let admissions = false;
+  let batchInvites = false;
+  let useSnapshotRpc = false;
   let matchClockEnd = 0;
   if (useSupabase) {
     const config = globalThis.math24SupabaseConfig;
@@ -18,7 +20,11 @@
       auth: {detectSessionInUrl: false},
       db: {retry: false, timeout: 5000},
     });
-    transport = createSupabaseLobbyTransport(client, config.fields, config);
+    const signupChallenge = config.turnstileSiteKey ? createSignupChallenge(config.turnstileSiteKey) : undefined;
+    transport = createSupabaseLobbyTransport(client, config.fields, {...config, signupChallenge});
+    batchInvites = Boolean(config.batchInvites);
+    useSnapshotRpc = Boolean(config.snapshotRpc);
+    $('invite-batch-form').hidden = !batchInvites;
     matchEnabled = Boolean(config.matchUrl);
     admissions = Boolean(config.admissions);
     $('invite-field').hidden = !admissions;
@@ -31,7 +37,7 @@
     }
     document.querySelector('.notice').textContent =
       (matchEnabled
-        ? 'ห้องทดสอบ Local Supabase · ระบบตรวจสูตร คะแนน เวลา และคำใบ้จากเซิร์ฟเวอร์'
+        ? 'ระบบตรวจสูตร คะแนน เวลา และคำใบ้จากเซิร์ฟเวอร์'
         : 'ห้องทดสอบ Local Supabase · สร้าง เข้าห้อง และเริ่มรอบได้ในสภาพแวดล้อมทดสอบ ขณะนี้ยังไม่มีคะแนนการแข่งขัน') +
       (canChooseHostRole ? '' : ' เจ้าของห้องเข้าร่วมในฐานะผู้เล่น');
   }
@@ -47,7 +53,10 @@
       ? 'เข้าห้องไม่ได้ ตรวจรหัสห้องและขอคำเชิญใช้ครั้งเดียวจากเจ้าของหากเข้าด้วยรหัสห้องไม่ได้'
       : 'เข้าถึงห้องไม่ได้ กรุณาตรวจรหัสหรือสอบถามเจ้าของห้อง',
     session_required: 'ตรวจสอบเซสชันไม่ได้ กรุณารอเชื่อมต่ออีกครั้ง',
-    auth_unavailable: 'เปิดเซสชันผู้เล่นไม่ได้ กรุณาตรวจการตั้งค่า Auth ของ Local Supabase',
+    auth_unavailable: 'เปิดเซสชันผู้เล่นไม่ได้ กรุณาตรวจการยืนยันและลองอีกครั้ง',
+    auth_rate_limited: 'มีการสมัครผู้เล่นใหม่จากเครือข่ายนี้มากเกินไป กรุณาแจ้งเจ้าของห้อง',
+    captcha_required: 'ยืนยันว่าเป็นมนุษย์ แล้วกดปุ่มสร้างหรือเข้าห้องอีกครั้ง',
+    invite_capacity: 'ออกชุดคำเชิญไม่ได้ ห้องต้องยังรอแข่งขันและมีคำเชิญที่ยังใช้ได้รวมไม่เกิน 49 รายการ',
     multiple_rooms: 'เซสชันนี้อยู่ในหลายห้อง กรุณาตรวจสมาชิกจาก Local Supabase',
     rpc_denied: 'เซิร์ฟเวอร์ปฏิเสธคำขอ กรุณาตรวจสถานะห้อง',
     snapshot_unavailable: 'โหลดข้อมูลห้องไม่ได้ กำลังลองใหม่…',
@@ -60,6 +69,55 @@
   let connected = false;
   let reconnectUntil = 0;
   let pollTimer;
+
+  function createSignupChallenge(siteKey) {
+    let availableToken;
+    let widget;
+    let requested = false;
+    const status = text => { $('signup-feedback').textContent = text; };
+
+    function load() {
+      if (requested) return;
+      requested = true;
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.onload = () => {
+        if (!globalThis.turnstile) {
+          status('โหลดการยืนยันไม่สำเร็จ กรุณารีเฟรชแล้วลองอีกครั้ง');
+          return;
+        }
+        widget = globalThis.turnstile.render('#signup-widget', {
+          sitekey: siteKey,
+          callback: value => {
+            availableToken = value;
+            status('ยืนยันแล้ว กดปุ่มสร้างหรือเข้าห้องต่อได้');
+          },
+          'expired-callback': () => { availableToken = undefined; status('การยืนยันหมดอายุ'); },
+          'error-callback': () => { availableToken = undefined; status('ยืนยันไม่สำเร็จ กรุณาลองอีกครั้ง'); },
+        });
+      };
+      script.onerror = () => {
+        requested = false;
+        script.remove();
+        status('โหลดการยืนยันไม่สำเร็จ กรุณากดปุ่มสร้างหรือเข้าห้องเพื่อลองอีกครั้ง');
+      };
+      document.head.append(script);
+    }
+
+    return {
+      token() {
+        if (availableToken) return availableToken;
+        $('signup-challenge').hidden = false;
+        load();
+        throw new Error('captcha_required');
+      },
+      reset() {
+        availableToken = undefined;
+        $('signup-challenge').hidden = true;
+        if (widget !== undefined) globalThis.turnstile.reset(widget);
+      },
+    };
+  }
 
   function setText(id, text) {
     if ($(id).textContent !== text) $(id).textContent = text;
@@ -90,6 +148,7 @@
     }
     $('start').disabled = busy || !connected || !room?.canStart;
     $('issue-invite').disabled = busy || !connected;
+    $('issue-batch').disabled = busy || !connected;
     for (const id of ['submit-answer', 'match-hint', 'match-skip']) {
       $(id).disabled = busy || !connected || !room?.match?.cards;
     }
@@ -104,7 +163,14 @@
     if (!room || previous?.id !== room.id) {
       $('issued-invite-field').hidden = true;
       $('issued-invite').value = '';
+      $('invite-links-field').hidden = true;
+      $('invite-links').value = '';
       setText('match-feedback', '');
+    } else if (room.phase !== 'waiting') {
+      $('issued-invite-field').hidden = true;
+      $('issued-invite').value = '';
+      $('invite-links-field').hidden = true;
+      $('invite-links').value = '';
     }
     if (!room && previous) {
       $('leave-dialog').close();
@@ -123,10 +189,12 @@
         room.mode === 'basic' ? 'พื้นฐาน' : 'ขั้นสูง', level,
         room.ranking === 'live' ? 'อันดับสด' : 'อันดับหลังจบ',
       ].join(' · '));
-      $('members').replaceChildren(...room.members.map(member => {
-        const label = [member.name, member.owner && 'เจ้าของห้อง', member.self && 'คุณ'].filter(Boolean);
-        return row(label.join(' · '), member.observer ? 'ผู้ดูการแข่งขัน' : member.ready ? 'พร้อม' : 'ยังไม่พร้อม');
-      }));
+      if (JSON.stringify(previous?.members) !== JSON.stringify(room.members)) {
+        $('members').replaceChildren(...room.members.map(member => {
+          const label = [member.name, member.owner && 'เจ้าของห้อง', member.self && 'คุณ'].filter(Boolean);
+          return row(label.join(' · '), member.observer ? 'ผู้ดูการแข่งขัน' : member.ready ? 'พร้อม' : 'ยังไม่พร้อม');
+        }));
+      }
       $('ready').hidden = !waiting || me.observer || room.canSetReady === false;
       setText('ready', me.ready ? 'ยกเลิกพร้อม' : 'พร้อมแข่งขัน');
       $('start').hidden = !waiting || !room.owner;
@@ -211,7 +279,7 @@
   }
 
   function sync() {
-    if (busy || synchronization) return;
+    if (busy || synchronization || (useSnapshotRpc && document.hidden)) return;
     synchronization = refresh().finally(() => { synchronization = null; });
   }
 
@@ -226,7 +294,12 @@
       setText('status', messages[error.message] || 'การเชื่อมต่อขัดข้อง กำลังลองใหม่…');
       controls();
     } finally {
-      if (room || !connected || Date.now() < reconnectUntil) schedule(useSupabase ? 5000 : connected ? 1000 : 3000);
+      const shouldPoll = room?.phase !== 'finished' || !useSnapshotRpc;
+      if ((room && shouldPoll) || !connected || Date.now() < reconnectUntil) {
+        if (!useSnapshotRpc || !document.hidden) {
+          schedule(useSnapshotRpc ? 4500 + Math.random() * 1000 : useSupabase ? 5000 : connected ? 1000 : 3000);
+        }
+      }
     }
   }
 
@@ -246,6 +319,15 @@
         $('issued-invite-field').hidden = false;
         $('issued-invite').focus();
         $('issued-invite').select();
+      } else if (action === 'invite-batch') {
+        const page = new URL(location.href);
+        $('invite-links').value = response.map(invite => {
+          page.hash = new URLSearchParams({room: room.code, invite}).toString();
+          return page.href;
+        }).join('\n');
+        $('invite-links-field').hidden = false;
+        $('invite-links').focus();
+        $('invite-links').select();
       } else if (action === 'match') {
         render(response.room);
         setText('match-feedback', {
@@ -307,6 +389,26 @@
     if (!matchEnabled || window.confirm('จบการแข่งขันสำหรับผู้เล่นทุกคนตอนนี้?')) mutate('finish', {room: room.id});
   };
   $('issue-invite').onclick = () => mutate('invite', {room: room.id});
+  $('invite-batch-form').onsubmit = event => {
+    event.preventDefault();
+    mutate('invite-batch', {room: room.id, count: Number($('invite-count').value)});
+  };
+  function readInviteLink() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const code = params.get('room');
+    const invite = params.get('invite');
+    if (params.size === 2 && /^[0-9]{6}$/.test(code) && /^[0-9a-f]{32}$/.test(invite)) {
+      history.replaceState(null, '', location.pathname + location.search);
+      const fields = $('join-form').elements;
+      fields.code.value = code;
+      fields.invite.value = invite;
+      showForm('join', false);
+    }
+  }
+  if (batchInvites) {
+    window.addEventListener('hashchange', readInviteLink);
+    readInviteLink();
+  }
   function submitMatch(action, expression) {
     mutate('match', {room: room.id, action, expression, revision: room.match.revision});
   }
@@ -328,5 +430,10 @@
   $('confirm-leave').onclick = () => mutate('leave', {room: room.id});
   window.addEventListener('online', sync);
   window.addEventListener('focus', sync);
+  document.addEventListener('visibilitychange', () => {
+    if (!useSnapshotRpc) return;
+    clearTimeout(pollTimer);
+    if (!document.hidden) sync();
+  });
   sync();
 })();

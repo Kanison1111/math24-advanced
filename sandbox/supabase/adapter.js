@@ -1,6 +1,6 @@
 'use strict';
 
-function createSupabaseLobbyTransport(client, fields, {admissions = false, matchUrl} = {}) {
+function createSupabaseLobbyTransport(client, fields, {admissions = false, batchInvites = false, matchUrl, snapshotRpc = false, signupChallenge} = {}) {
   const hostRoles = Boolean(fields.rooms.hostRole);
   const roomFields = Object.entries(fields.rooms).map(([alias, column]) => alias + ':' + column);
   const memberFields = Object.entries(fields.members).map(([alias, column]) => alias + ':' + column);
@@ -65,13 +65,20 @@ function createSupabaseLobbyTransport(client, fields, {admissions = false, match
       results: null,
     };
     if (matchUrl && phase !== 'waiting') {
-      model.match = currentMatch?.room === room.id
-        ? currentMatch.state
-        : (await match(identity, {room: room.id, action: 'view'})).state;
+      if (snapshotRpc) {
+        const {data, error} = await client.rpc('math24_match_snapshot', {p_room_id: room.id});
+        if (error || !data?.state) throw new Error('snapshot_unavailable');
+        model.match = data.state;
+        model.results = data.ranking;
+      } else {
+        model.match = currentMatch?.room === room.id
+          ? currentMatch.state
+          : (await match(identity, {room: room.id, action: 'view'})).state;
+        const {data, error} = await client.rpc('math24_read_ranking', {p_room_id: room.id});
+        if (error) throw new Error('snapshot_unavailable');
+        model.results = data;
+      }
       if (model.match?.phase === 'finished') model.phase = 'finished';
-      const {data, error} = await client.rpc('math24_read_ranking', {p_room_id: room.id});
-      if (error) throw new Error('snapshot_unavailable');
-      model.results = data;
     }
     return model;
   }
@@ -137,8 +144,13 @@ function createSupabaseLobbyTransport(client, fields, {admissions = false, match
       const identity = await session();
       if (action === 'session') {
         if (!identity) {
-          const {error} = await client.auth.signInAnonymously();
-          if (error) throw new Error(error.status === 429 ? 'rate_limited' : 'auth_unavailable');
+          const token = signupChallenge?.token();
+          try {
+            const {error} = await client.auth.signInAnonymously(token ? {options: {captchaToken: token}} : undefined);
+            if (error) throw new Error(error.status === 429 ? 'auth_rate_limited' : 'auth_unavailable');
+          } finally {
+            signupChallenge?.reset();
+          }
         }
         return null;
       }
@@ -146,6 +158,14 @@ function createSupabaseLobbyTransport(client, fields, {admissions = false, match
       if (action === 'invite' && admissions && identity) {
         const {data, error} = await client.rpc('math24_issue_invite', {p_room_id: payload.room});
         if (error || typeof data !== 'string') throw new Error('rpc_denied');
+        return data;
+      }
+      if (action === 'invite-batch' && batchInvites && identity) {
+        const {data, error} = await client.rpc('math24_issue_invites', {p_room_id: payload.room, p_count: payload.count});
+        if (error) throw new Error('request_unconfirmed');
+        if (!Array.isArray(data) || data.length !== payload.count || !data.every(code => /^[0-9a-f]{32}$/.test(code))) {
+          throw new Error('invite_capacity');
+        }
         return data;
       }
       if (action === 'match' && matchUrl && identity) {

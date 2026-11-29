@@ -14,7 +14,7 @@ const FIELDS = {
   members: {actor: 'user_id', name: 'nickname', ready: 'is_ready'},
 };
 
-function hostedSite({supabaseUrl, publicKey, origin}) {
+function hostedSite({supabaseUrl, publicKey, origin, turnstileSiteKey}) {
   const assets = new Map();
   const add = (route, type, content) => assets.set(route, {type, content});
   const file = (route, type, name) => add(route, type, readFileSync(path.resolve(ROOT, name)));
@@ -28,7 +28,10 @@ function hostedSite({supabaseUrl, publicKey, origin}) {
       script,
     ].join('\n  '));
   add('/', 'text/html', lobby);
-  const config = {url: supabaseUrl, key: publicKey, fields: FIELDS, matchUrl: origin, admissions: true};
+  const config = {
+    url: supabaseUrl, key: publicKey, fields: FIELDS, matchUrl: origin,
+    admissions: true, batchInvites: true, snapshotRpc: true, turnstileSiteKey,
+  };
   add('/supabase-config.js', 'text/javascript', 'globalThis.math24SupabaseConfig = ' + JSON.stringify(config) + ';');
   file('/supabase-sdk.js', 'text/javascript', 'sandbox/supabase/node_modules/@supabase/supabase-js/dist/umd/supabase.js');
   file('/supabase-adapter.js', 'text/javascript', 'sandbox/supabase/adapter.js');
