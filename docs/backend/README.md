@@ -10,6 +10,8 @@
 
 ดู [ผลทดสอบ Local Supabase จาก schema จริง](local-supabase-results.md) สำหรับผล restore, RPC/RLS และ browser sessions หลังลง migration
 
+ดู [ระบบแข่งขันออนไลน์และแผน rollout/rollback](online-rollout.md) สำหรับงานเพิ่มเติมใน Draft PR #24
+
 ## Phase 1: ชุดทดสอบและ schema baseline
 
 ดู [คู่มือ Phase 1](phase1/README.md) สำหรับเครื่องมือ export แบบอ่านอย่างเดียว,
