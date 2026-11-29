@@ -4,6 +4,8 @@
 วันที่ตรวจเอกสาร: 16 พฤศจิกายน 2026
 เริ่มจาก `main` commit `e932c86ef2c35c0ba8209406e7f2f45ee00efa2f`
 
+ดู [ห้องทดสอบ Multiplayer บนเครื่อง](lobby-sandbox.md) สำหรับ flow สร้าง/เข้า/พร้อม การตรวจสิทธิ์ผ่าน HTTP และขั้นตอนเชื่อม Supabase ภายหลัง
+
 ## Phase 1: ชุดทดสอบและ schema baseline
 
 ดู [คู่มือ Phase 1](phase1/README.md) สำหรับเครื่องมือ export แบบอ่านอย่างเดียว,
