@@ -5,6 +5,9 @@
   const useSupabase = document.body.dataset.lobbyBackend === 'supabase';
   let transport;
   let canChooseHostRole = !useSupabase;
+  let matchEnabled = false;
+  let admissions = false;
+  let matchClockEnd = 0;
   if (useSupabase) {
     const config = globalThis.math24SupabaseConfig;
     if (!config || !globalThis.supabase || typeof createSupabaseLobbyTransport !== 'function') {
@@ -15,7 +18,11 @@
       auth: {detectSessionInUrl: false},
       db: {retry: false, timeout: 5000},
     });
-    transport = createSupabaseLobbyTransport(client, config.fields);
+    transport = createSupabaseLobbyTransport(client, config.fields, config);
+    matchEnabled = Boolean(config.matchUrl);
+    admissions = Boolean(config.admissions);
+    $('invite-field').hidden = !admissions;
+    $('invite-field').querySelector('input').disabled = !admissions;
     canChooseHostRole = Boolean(config.fields.rooms.hostRole);
     for (const field of canChooseHostRole ? ['nickname'] : ['nickname', 'hostRole']) {
       const control = createForm.elements[field];
@@ -23,7 +30,9 @@
       control.closest('label').hidden = true;
     }
     document.querySelector('.notice').textContent =
-      'ห้องทดสอบ Local Supabase · สร้าง เข้าห้อง และเริ่มรอบได้ในสภาพแวดล้อมทดสอบ ขณะนี้ยังไม่มีคะแนนการแข่งขัน' +
+      (matchEnabled
+        ? 'ห้องทดสอบ Local Supabase · ระบบตรวจสูตร คะแนน เวลา และคำใบ้จากเซิร์ฟเวอร์'
+        : 'ห้องทดสอบ Local Supabase · สร้าง เข้าห้อง และเริ่มรอบได้ในสภาพแวดล้อมทดสอบ ขณะนี้ยังไม่มีคะแนนการแข่งขัน') +
       (canChooseHostRole ? '' : ' เจ้าของห้องเข้าร่วมในฐานะผู้เล่น');
   }
   const difficulty = {easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก', mixed: 'ผสม'};
@@ -34,7 +43,9 @@
     owner_only: 'เฉพาะเจ้าของห้องที่ทำรายการนี้ได้',
     players_unready: 'ต้องมีผู้แข่งขันอย่างน้อยสองคนและพร้อมทุกคน',
     rate_limited: 'ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
-    room_unavailable: 'เข้าถึงห้องไม่ได้ กรุณาตรวจรหัสหรือสอบถามเจ้าของห้อง',
+    room_unavailable: admissions
+      ? 'เข้าห้องไม่ได้ ตรวจรหัสห้องและขอคำเชิญใช้ครั้งเดียวจากเจ้าของหากเข้าด้วยรหัสห้องไม่ได้'
+      : 'เข้าถึงห้องไม่ได้ กรุณาตรวจรหัสหรือสอบถามเจ้าของห้อง',
     session_required: 'ตรวจสอบเซสชันไม่ได้ กรุณารอเชื่อมต่ออีกครั้ง',
     auth_unavailable: 'เปิดเซสชันผู้เล่นไม่ได้ กรุณาตรวจการตั้งค่า Auth ของ Local Supabase',
     multiple_rooms: 'เซสชันนี้อยู่ในหลายห้อง กรุณาตรวจสมาชิกจาก Local Supabase',
@@ -78,6 +89,11 @@
       $(action).disabled = busy || !connected;
     }
     $('start').disabled = busy || !connected || !room?.canStart;
+    $('issue-invite').disabled = busy || !connected;
+    for (const id of ['submit-answer', 'match-hint', 'match-skip']) {
+      $(id).disabled = busy || !connected || !room?.match?.cards;
+    }
+    $('match-hint').disabled ||= (room?.match?.hintsUsed ?? 0) >= (room?.match?.hintLimit ?? 0);
   }
 
   function render(next) {
@@ -85,6 +101,11 @@
     room = next;
     $('setup').hidden = !!room;
     $('lobby').hidden = !room;
+    if (!room || previous?.id !== room.id) {
+      $('issued-invite-field').hidden = true;
+      $('issued-invite').value = '';
+      setText('match-feedback', '');
+    }
     if (!room && previous) {
       $('leave-dialog').close();
       $('members').replaceChildren();
@@ -109,20 +130,67 @@
       $('ready').hidden = !waiting || me.observer || room.canSetReady === false;
       setText('ready', me.ready ? 'ยกเลิกพร้อม' : 'พร้อมแข่งขัน');
       $('start').hidden = !waiting || !room.owner;
-      $('finish').hidden = useSupabase || room.phase !== 'running' || !room.owner;
+      $('finish').hidden = (useSupabase && !matchEnabled) || room.phase !== 'running' || !room.owner;
+      $('admission').hidden = !admissions || !waiting || !room.owner;
+      renderMatch(previous?.match, room.match);
       setText('phase', waiting
         ? room.canStart ? 'ผู้แข่งขันพร้อมแล้ว' : 'รอผู้แข่งขันอย่างน้อยสองคน และให้ทุกคนกดพร้อม'
         : room.phase === 'running' ? 'กำลังแข่งขันรอบทดสอบ' : 'จบรอบทดสอบแล้ว');
       $('results').hidden = !room.results?.length;
-      $('results').replaceChildren(...(room.results || []).map(result => row(
-        result.name, result.score + ' คะแนน · ถูก ' + result.solved + ' ข้อ',
-      )));
-      setText('results-status', waiting ? '' : useSupabase ? 'ยังไม่มีผลคะแนนในห้องทดสอบนี้' : room.results === null
-        ? 'ซ่อนคะแนนและอันดับจนกว่าจะจบการแข่งขัน'
-        : room.results.length ? 'ผลการแข่งขัน' : 'รอบนี้ยังไม่มีคะแนน');
+      let place = 0;
+      let last;
+      $('results').replaceChildren(...(room.results || []).map((result, index) => {
+        if (!last || last.score !== result.score || last.solved !== result.solved
+            || last.elapsedSeconds !== result.elapsedSeconds) place = index + 1;
+        last = result;
+        const name = matchEnabled ? place + '. ' + result.name : result.name;
+        const detail = result.score + ' คะแนน · ถูก ' + result.solved + ' ข้อ';
+        return row(name, matchEnabled ? detail + ' · คำใบ้ ' + result.hints + ' · ข้าม ' + result.skipped : detail);
+      }));
+      setText('results-status', waiting ? '' : useSupabase && !matchEnabled ? 'ยังไม่มีผลคะแนนในห้องทดสอบนี้'
+        : room.results === null ? 'ซ่อนคะแนนและอันดับจนกว่าจะจบการแข่งขัน'
+        : room.results.length ? room.phase === 'finished' ? 'สรุปผลการแข่งขัน' : 'อันดับระหว่างแข่งขัน'
+        : 'รอบนี้ยังไม่มีคะแนน');
       if (previous?.id !== room.id) $('lobby-title').focus();
     }
     controls();
+  }
+
+  function renderClock() {
+    const remaining = Math.max(0, Math.ceil((matchClockEnd - performance.now()) / 1000));
+    setText('match-timer', 'เหลือ ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0'));
+  }
+
+  function renderMatch(previous, match) {
+    $('match').hidden = !match;
+    $('answer-form').hidden = !match?.cards;
+    if (!match) return;
+    matchClockEnd = performance.now() + match.remainingMs;
+    renderClock();
+    setText('match-details', match.cards ? `ข้อ ${match.position} จาก ${match.count}`
+      : match.phase === 'finished' ? 'จบรอบแล้ว'
+      : match.finished ? 'คุณเล่นครบแล้ว รอผู้เล่นที่เหลือ' : 'ติดตามการแข่งขัน');
+    setText('match-score', match.score === undefined ? '' : `${match.score} คะแนน · ถูก ${match.solved} · ข้าม ${match.skipped}`);
+    setText('match-hint', `คำใบ้ ${match.hintsUsed ?? 0}/${match.hintLimit ?? 0}`);
+    setText('hint-text', match.hint || '');
+    if (match.cards && (previous?.position !== match.position || !$('match-cards').childElementCount)) {
+      $('match-expression').value = '';
+      $('match-cards').replaceChildren(...match.cards.map(card => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = card < 0 ? '−' + Math.abs(card) : String(card);
+        button.onclick = () => insertFormula(card < 0 ? '(' + card + ')' : String(card));
+        return button;
+      }));
+    }
+    for (const button of document.querySelectorAll('.advanced-key')) button.hidden = match.mode !== 'advanced';
+  }
+
+  function insertFormula(symbol) {
+    const field = $('match-expression');
+    if (field.value.length - (field.selectionEnd - field.selectionStart) + symbol.length > field.maxLength) return;
+    field.setRangeText(symbol, field.selectionStart, field.selectionEnd, 'end');
+    field.focus();
   }
 
   async function request(action, body) {
@@ -172,7 +240,23 @@
       await synchronization;
       if (!connected) return;
       if (action === 'create' || action === 'join') await request('session', {});
-      render(await request(action, payload));
+      const response = await request(action, payload);
+      if (action === 'invite') {
+        $('issued-invite').value = response;
+        $('issued-invite-field').hidden = false;
+        $('issued-invite').focus();
+        $('issued-invite').select();
+      } else if (action === 'match') {
+        render(response.room);
+        setText('match-feedback', {
+          correct: `ถูกต้อง ได้ ${response.awarded} คะแนน`, incorrect: 'สูตรยังไม่ถูกต้อง ลองอีกครั้ง',
+          hint: 'แสดงคำใบ้แล้ว', skip: 'ข้ามข้อนี้แล้ว',
+          stale: 'โหลดสถานะล่าสุดแล้ว กรุณาตรวจข้อปัจจุบัน',
+          unavailable: 'ทำรายการไม่ได้ ตรวจเวลาและคำใบ้ที่เหลือ',
+        }[response.outcome] || '');
+      } else {
+        render(response);
+      }
       if (action === 'leave') $('leave-dialog').close();
     } catch (error) {
       const message = messages[error.message];
@@ -218,11 +302,26 @@
   $('ready').onclick = () => mutate('ready', {
     room: room.id, ready: !room.members.find(member => member.self).ready,
   });
-  for (const action of ['start', 'finish']) {
-    $(action).onclick = () => mutate(action, {room: room.id});
+  $('start').onclick = () => mutate('start', {room: room.id});
+  $('finish').onclick = () => {
+    if (!matchEnabled || window.confirm('จบการแข่งขันสำหรับผู้เล่นทุกคนตอนนี้?')) mutate('finish', {room: room.id});
+  };
+  $('issue-invite').onclick = () => mutate('invite', {room: room.id});
+  function submitMatch(action, expression) {
+    mutate('match', {room: room.id, action, expression, revision: room.match.revision});
   }
+  $('answer-form').onsubmit = event => {
+    event.preventDefault();
+    submitMatch('answer', $('match-expression').value);
+  };
+  $('match-hint').onclick = () => submitMatch('hint');
+  $('match-skip').onclick = () => {
+    if (window.confirm('ข้ามข้อนี้โดยไม่ได้คะแนน?')) submitMatch('skip');
+  };
+  for (const key of document.querySelectorAll('[data-formula]')) key.onclick = () => insertFormula(key.dataset.formula);
+  if (matchEnabled) setInterval(() => { if (room?.match) renderClock(); }, 1000);
   $('leave').onclick = () => {
-    setText('leave-description', !useSupabase && room.owner ? 'ห้องทดสอบจะปิดสำหรับทุกคน' : 'คุณจะออกจากรายชื่อผู้เล่น');
+    setText('leave-description', room.owner ? 'ห้องจะปิดสำหรับทุกคน' : 'คุณจะออกจากรายชื่อผู้เล่น');
     $('leave-dialog').showModal();
   };
   $('cancel-leave').onclick = () => $('leave-dialog').close();

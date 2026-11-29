@@ -33,19 +33,23 @@ def participant(browser, url, width):
     return context, page
 
 
-def create_room(page, role):
+def create_room(page, role, **settings):
     page.locator("#create-form [name=name]").fill("Math 24 Local")
     if page.locator("#create-form [name=hostRole]").is_visible():
         page.locator("#create-form [name=hostRole]").select_option(role)
+    for name, value in settings.items():
+        page.locator(f'#create-form [name={name}]').select_option(value)
     page.locator("#create").click()
     expect(page.locator("#lobby-title")).to_have_text("Math 24 Local")
     return page.locator("#lobby-code").inner_text()
 
 
-def join_room(page, code, name):
+def join_room(page, code, name, invite=None):
     page.locator("#join-tab").click()
     page.locator("#join-form [name=nickname]").fill(name)
     page.locator("#join-form [name=code]").fill(code)
+    if invite:
+        page.locator("#join-form [name=invite]").fill(invite)
     page.locator("#join").click()
     expect(page.locator("#lobby-code")).to_have_text(code)
 

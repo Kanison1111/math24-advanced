@@ -31,12 +31,6 @@ class RankingTests(unittest.TestCase):
             joined = json.loads(self.db.execute(
                 f"SELECT public.math24_join_room({literal(self.code)},'Player {index}')", actor=actor))
             self.assertIs(joined["ok"], True)
-        self.db.execute(
-            """INSERT INTO math24_private.results
-               (room_id, actor, nickname, score, solved, hints, skipped, elapsed_seconds)
-               SELECT room_id, user_id, nickname, 20, 1, 0, 0, 12
-               FROM public.math24_room_members WHERE room_id=""" + literal(self.room_id)
-        )
 
     def start(self, role):
         competitors = (self.host, self.first, self.second) if role == "player" else (self.first, self.second)
@@ -45,6 +39,14 @@ class RankingTests(unittest.TestCase):
                 f"SELECT public.math24_set_ready({literal(self.room_id)},true)", actor=actor), "t")
         self.assertEqual(self.db.execute(
             f"SELECT public.math24_start_room({literal(self.room_id)})", actor=self.host), "t")
+        self.db.execute(
+            """INSERT INTO math24_private.results
+               (room_id, actor, nickname, score, solved, hints, skipped, elapsed_seconds)
+               SELECT room_id, user_id, nickname, 20, 1, 0, 0, 12
+               FROM public.math24_room_members WHERE room_id=""" + literal(self.room_id) +
+            " ON CONFLICT (room_id, actor) DO UPDATE SET score=20, solved=1, elapsed_seconds=12"
+        )
+
 
     def rank(self, actor):
         value = self.db.execute(f"SELECT public.math24_read_ranking({literal(self.room_id)})",

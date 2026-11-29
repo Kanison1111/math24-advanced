@@ -1,6 +1,6 @@
 'use strict';
 
-function createSupabaseLobbyTransport(client, fields) {
+function createSupabaseLobbyTransport(client, fields, {admissions = false, matchUrl} = {}) {
   const hostRoles = Boolean(fields.rooms.hostRole);
   const roomFields = Object.entries(fields.rooms).map(([alias, column]) => alias + ':' + column);
   const memberFields = Object.entries(fields.members).map(([alias, column]) => alias + ':' + column);
@@ -14,7 +14,18 @@ function createSupabaseLobbyTransport(client, fields) {
     return data.session;
   }
 
-  async function readRoom(identity) {
+  async function match(identity, payload) {
+    const response = await fetch(matchUrl + '/match', {
+      method: 'POST', signal: AbortSignal.timeout(6000),
+      headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + identity.access_token},
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    return data;
+  }
+
+  async function readRoom(identity, currentMatch) {
     if (!identity) return null;
     const {data, error} = await client.from('math24_rooms').select(selection)
       .eq('mine.' + fields.members.actor, identity.user.id).limit(2);
@@ -44,7 +55,7 @@ function createSupabaseLobbyTransport(client, fields) {
       self: row.actor === identity.user.id, observer: row.actor === ownerId && hostRole === 'observer',
     }));
     const competitors = members.filter(member => !member.observer);
-    return {
+    const model = {
       id: room.id, code: room.code, name: room.name, count: room.count, duration: room.duration,
       difficulty: room.difficulty, ranking: room.ranking, mode: room.mode,
       phase, mix, owner, members, hostRole,
@@ -53,6 +64,16 @@ function createSupabaseLobbyTransport(client, fields) {
         && competitors.every(member => member.ready),
       results: null,
     };
+    if (matchUrl && phase !== 'waiting') {
+      model.match = currentMatch?.room === room.id
+        ? currentMatch.state
+        : (await match(identity, {room: room.id, action: 'view'})).state;
+      if (model.match?.phase === 'finished') model.phase = 'finished';
+      const {data, error} = await client.rpc('math24_read_ranking', {p_room_id: room.id});
+      if (error) throw new Error('snapshot_unavailable');
+      model.results = data;
+    }
+    return model;
   }
 
   async function mutate(action, payload, identity) {
@@ -68,7 +89,8 @@ function createSupabaseLobbyTransport(client, fields) {
       if (hostRoles) args.p_host_role = payload.hostRole;
     } else if (action === 'join') {
       args = {p_code: payload.code, p_nickname: payload.nickname};
-    } else if (['ready', 'start', 'leave'].includes(action)) {
+      if (admissions && payload.invite) args.p_invite = payload.invite.trim().toLowerCase();
+    } else if (['ready', 'start', 'leave', 'finish'].includes(action)) {
       args = {p_room_id: payload.room};
       if (action === 'ready') args.p_ready = payload.ready;
     } else {
@@ -77,7 +99,7 @@ function createSupabaseLobbyTransport(client, fields) {
 
     const rpc = {
       create: 'math24_create_room', join: 'math24_join_room', ready: 'math24_set_ready',
-      start: 'math24_start_room', leave: 'math24_leave_room',
+      start: 'math24_start_room', leave: 'math24_leave_room', finish: 'math24_finish_room',
     }[action];
     if (['create', 'join'].includes(action) && await readRoom(identity)) {
       throw new Error('already_in_room');
@@ -100,6 +122,7 @@ function createSupabaseLobbyTransport(client, fields) {
     const next = await readRoom(identity);
     if (action === 'create' && (!next?.owner || next.id !== data.room_id)) throw new Error('rpc_denied');
     if (action === 'join' && (next?.code !== payload.code || next.id !== data.room_id)) throw new Error('room_unavailable');
+    if (action === 'finish' && next?.phase !== 'finished') throw new Error('request_unconfirmed');
     if (action === 'leave' && next?.id === payload.room) throw new Error('rpc_denied');
     if (['ready', 'start'].includes(action) && (
       next?.id !== payload.room || (action === 'ready'
@@ -120,6 +143,17 @@ function createSupabaseLobbyTransport(client, fields) {
         return null;
       }
       if (action === 'room') return readRoom(identity);
+      if (action === 'invite' && admissions && identity) {
+        const {data, error} = await client.rpc('math24_issue_invite', {p_room_id: payload.room});
+        if (error || typeof data !== 'string') throw new Error('rpc_denied');
+        return data;
+      }
+      if (action === 'match' && matchUrl && identity) {
+        const result = await match(identity, payload);
+        const room = await readRoom(identity, {room: payload.room, state: result.state});
+        return {room, outcome: result.outcome, awarded: result.awarded};
+      }
+      if (action === 'finish' && !matchUrl) throw new Error('unsupported_operation');
       return mutate(action, payload, identity);
     },
   };
