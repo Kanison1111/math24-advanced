@@ -1,0 +1,10 @@
+{
+  "name": "math24-supabase-preview",
+  "private": true,
+  "scripts": {
+    "test": "node --test adapter.test.cjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2"
+  }
+}

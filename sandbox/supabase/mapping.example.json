@@ -1,0 +1,24 @@
+{
+  "reviewed": false,
+  "baseline_sha256": "<reviewed schema SQL sha256>",
+  "rooms": {
+    "id": "id",
+    "code": "code",
+    "ownerId": "owner_id",
+    "status": "status",
+    "name": "<room name column>",
+    "count": "<question count column>",
+    "duration": "<duration minutes column>",
+    "mode": "<mode column>",
+    "difficulty": "<difficulty column>",
+    "ranking": "<ranking mode column>",
+    "mixEasy": "<easy count column>",
+    "mixMedium": "<medium count column>",
+    "mixHard": "<hard count column>"
+  },
+  "members": {
+    "actor": "user_id",
+    "name": "<member nickname column>",
+    "ready": "is_ready"
+  }
+}

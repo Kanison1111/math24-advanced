@@ -2,6 +2,27 @@
 (() => {
   const $ = id => document.getElementById(id);
   const createForm = $('create-form');
+  const useSupabase = document.body.dataset.lobbyBackend === 'supabase';
+  let transport;
+  if (useSupabase) {
+    const config = globalThis.math24SupabaseConfig;
+    if (!config || !globalThis.supabase || typeof createSupabaseLobbyTransport !== 'function') {
+      $('status').textContent = 'โหลดการตั้งค่า Local Supabase ไม่สำเร็จ';
+      return;
+    }
+    const client = globalThis.supabase.createClient(config.url, config.key, {
+      auth: {detectSessionInUrl: false},
+      db: {retry: false, timeout: 5000},
+    });
+    transport = createSupabaseLobbyTransport(client, config.fields);
+    for (const field of ['nickname', 'hostRole']) {
+      const control = createForm.elements[field];
+      control.disabled = true;
+      control.closest('label').hidden = true;
+    }
+    document.querySelector('.notice').textContent =
+      'ห้องทดสอบ Local Supabase · เจ้าของเข้าร่วมในฐานะผู้เล่น รอบนี้รองรับสร้าง เข้าห้อง พร้อม และเริ่มห้อง ส่วนคะแนนและบทบาทผู้ดูรอการตรวจ schema';
+  }
   const difficulty = {easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก', mixed: 'ผสม'};
   const messages = {
     already_in_room: 'คุณอยู่ในห้องแล้ว',
@@ -11,7 +32,13 @@
     players_unready: 'ต้องมีผู้แข่งขันอย่างน้อยสองคนและพร้อมทุกคน',
     rate_limited: 'ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
     room_unavailable: 'เข้าถึงห้องไม่ได้ กรุณาตรวจรหัสหรือสอบถามเจ้าของห้อง',
-    session_required: 'เซสชันหมดอายุ กรุณาเข้าห้องอีกครั้ง',
+    session_required: 'ตรวจสอบเซสชันไม่ได้ กรุณารอเชื่อมต่ออีกครั้ง',
+    auth_unavailable: 'เปิดเซสชันผู้เล่นไม่ได้ กรุณาตรวจการตั้งค่า Auth ของ Local Supabase',
+    multiple_rooms: 'เซสชันนี้อยู่ในหลายห้อง กรุณาตรวจสมาชิกจาก Local Supabase',
+    rpc_denied: 'เซิร์ฟเวอร์ปฏิเสธคำขอ กรุณาตรวจสถานะห้อง',
+    snapshot_unavailable: 'โหลดข้อมูลห้องไม่ได้ กำลังลองใหม่…',
+    unexpected_contract: 'ข้อมูลจาก Local Supabase ไม่ตรงกับสัญญาห้องที่รองรับ',
+    unsupported_operation: 'Local Supabase ยังไม่รองรับรายการนี้',
   };
   let room = null;
   let busy = false;
@@ -79,7 +106,7 @@
       $('ready').hidden = !waiting || me.observer;
       setText('ready', me.ready ? 'ยกเลิกพร้อม' : 'พร้อมแข่งขัน');
       $('start').hidden = !waiting || !room.owner;
-      $('finish').hidden = room.phase !== 'running' || !room.owner;
+      $('finish').hidden = useSupabase || room.phase !== 'running' || !room.owner;
       setText('phase', waiting
         ? room.canStart ? 'ผู้แข่งขันพร้อมแล้ว' : 'รอผู้แข่งขันอย่างน้อยสองคน และให้ทุกคนกดพร้อม'
         : room.phase === 'running' ? 'กำลังแข่งขันรอบทดสอบ' : 'จบรอบทดสอบแล้ว');
@@ -87,7 +114,7 @@
       $('results').replaceChildren(...(room.results || []).map(result => row(
         result.name, result.score + ' คะแนน · ถูก ' + result.solved + ' ข้อ',
       )));
-      setText('results-status', waiting ? '' : room.results === null
+      setText('results-status', waiting ? '' : useSupabase ? 'ยังไม่มีผลคะแนนในห้องทดสอบนี้' : room.results === null
         ? 'ซ่อนคะแนนและอันดับจนกว่าจะจบการแข่งขัน'
         : room.results.length ? 'ผลการแข่งขัน' : 'รอบนี้ยังไม่มีคะแนน');
       if (previous?.id !== room.id) $('lobby-title').focus();
@@ -96,6 +123,7 @@
   }
 
   async function request(action, body) {
+    if (transport) return transport.request(action, body);
     const options = {cache: 'no-store', signal: AbortSignal.timeout(4000)};
     if (body) Object.assign(options, {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
@@ -120,14 +148,14 @@
     try {
       const next = await request('room');
       connected = true;
-      setText('status', room && !next ? 'ออกจากห้องแล้ว หรือเจ้าของห้องปิดห้อง' : 'เชื่อมต่อเซิร์ฟเวอร์ทดสอบแล้ว');
+      setText('status', room && !next ? 'ออกจากห้องแล้ว หรือเจ้าของห้องปิดห้อง' : (useSupabase ? 'พร้อมทดสอบ Local Supabase' : 'เชื่อมต่อเซิร์ฟเวอร์ทดสอบแล้ว'));
       render(next);
-    } catch {
+    } catch (error) {
       connected = false;
-      setText('status', 'การเชื่อมต่อขัดข้อง กำลังลองใหม่…');
+      setText('status', messages[error.message] || 'การเชื่อมต่อขัดข้อง กำลังลองใหม่…');
       controls();
     } finally {
-      if (room || !connected || Date.now() < reconnectUntil) schedule(connected ? 1000 : 3000);
+      if (room || !connected || Date.now() < reconnectUntil) schedule(useSupabase ? 5000 : connected ? 1000 : 3000);
     }
   }
 
@@ -176,7 +204,7 @@
     }
     mutate('create', {
       name: form.name, nickname: form.nickname, mode: form.mode,
-      difficulty: form.difficulty, ranking: form.ranking, hostRole: form.hostRole,
+      difficulty: form.difficulty, ranking: form.ranking, hostRole: useSupabase ? 'player' : form.hostRole,
       count, duration: Number(form.duration), mix,
     });
   };
@@ -191,7 +219,7 @@
     $(action).onclick = () => mutate(action, {room: room.id});
   }
   $('leave').onclick = () => {
-    setText('leave-description', room.owner ? 'ห้องทดสอบจะปิดสำหรับทุกคน' : 'คุณจะออกจากรายชื่อผู้เล่น');
+    setText('leave-description', !useSupabase && room.owner ? 'ห้องทดสอบจะปิดสำหรับทุกคน' : 'คุณจะออกจากรายชื่อผู้เล่น');
     $('leave-dialog').showModal();
   };
   $('cancel-leave').onclick = () => $('leave-dialog').close();
