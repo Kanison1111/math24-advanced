@@ -43,6 +43,8 @@ def validate_contract(contract):
     for key in ('join_attempts_per_window', 'join_window_seconds', 'create_burst_max', 'cross_identity_join_max'):
         if type(expected[key]) is not int or not 1 <= expected[key] <= 600:
             raise Blocked('Invalid or unbounded test budget')
+    if type(expected.get('admission_invites', False)) is not bool:
+        raise Blocked('admission_invites must be boolean')
     if expected['create_burst_max'] > 10 or expected['cross_identity_join_max'] > 10:
         raise Blocked('Abuse fixtures are deliberately bounded to small bursts')
 
@@ -60,6 +62,11 @@ def preflight(db, cfg):
                 'math24_join_limits': ['limit_user', 'limit_attempts']}[table]
         if not {cfg['columns'][k] for k in keys} <= actual:
             raise Blocked('Mapped columns do not match restored baseline: ' + table)
+    if cfg['expected'].get('admission_invites', False) and db.rows(
+        "SELECT to_regprocedure('public.math24_issue_invite(uuid)') IS NOT NULL "
+        "AND to_regprocedure('public.math24_join_room(text,text,text)') IS NOT NULL AS present"
+    ) != [{'present': True}]:
+        raise Blocked('The invite-enabled suite requires the join admission migration')
     for op, rpc in cfg['rpc'].items():
         # Reject ambiguous overloads instead of silently targeting a different RPC.
         rows = db.rows("SELECT p.proargnames AS names, ARRAY(SELECT format_type(t,NULL) FROM unnest(p.proargtypes::oid[]) t) AS types "
@@ -289,14 +296,37 @@ class SecurityTests(unittest.TestCase):
         before = len(self.members(self.a))
         capacity = CONTRACT['expected']['room_member_limit']
         self.assertGreaterEqual(capacity, before + maximum + 1, 'Fixture capacity would mask limiter behavior')
+        newcomers = []
         for _ in range(maximum + 1):
             actor = self.user()
+            newcomers.append(actor)
             try:
                 self.rpc('join', actor, code=self.code(self.a))
             except SqlError as e:
                 self.assertIn(e.state, {'P0001', '42501'})
         self.assertLessEqual(len(self.members(self.a)) - before, maximum,
                              'Fresh fixture identities bypass the chosen direct-RPC budget; this does not test Auth signup')
+        if CONTRACT['expected'].get('admission_invites', False):
+            blocked = newcomers[-1]
+            self.assertEqual(len(self.members(self.a)) - before, maximum)
+            self.assertFalse(self.members(self.a, blocked))
+            self.assertFalse(self.issue_invite(blocked))
+            self.assertFalse(self.invited_join(blocked, self.a, '0' * 32)['ok'])
+            invite = self.issue_invite(self.host)
+            self.assertTrue(self.invited_join(blocked, self.a, invite)['ok'])
+            self.assertFalse(self.invited_join(self.user(), self.a, invite)['ok'])
+            self.rpc('leave', newcomers[0], self.room_id(self.a))
+            after_leave = self.user()
+            self.rpc('join', after_leave, code=self.code(self.a))
+            self.assertFalse(self.members(self.a, after_leave))
+
+    def issue_invite(self, actor):
+        return self.db.execute('SELECT public.math24_issue_invite(' + literal(self.room_id(self.a)) + ')', actor=actor)
+
+    def invited_join(self, actor, room, invite):
+        return json.loads(self.db.execute(
+            'SELECT public.math24_join_room(' + literal(self.code(room)) + ','
+            + literal('security-fixture') + ',' + literal(invite) + ')', actor=actor))
 
     def parallel(self, callbacks):
         def run(fn):
@@ -318,13 +348,23 @@ class SecurityTests(unittest.TestCase):
         capacity = CONTRACT['expected']['room_member_limit']
         before = len(self.members(self.a))
         self.assertLessEqual(before, capacity - 1, 'Fixture must leave a slot for the race')
-        # Count the host if already present, and fill to exactly 49 via real RPCs.
-        # Use fresh identities so the per-user join quota does not mask capacity.
+        # Fill to 49 via the real public join path. For the admission migration,
+        # issue valid owner invitations so neither racer is stopped by the budget.
+        invited = CONTRACT['expected'].get('admission_invites', False)
         for _ in range(capacity - 1 - before):
-            self.join(self.user(), self.a)
+            actor = self.user()
+            if invited:
+                self.assertTrue(self.invited_join(actor, self.a, self.issue_invite(self.host))['ok'])
+            else:
+                self.join(actor, self.a)
         self.assertEqual(len(self.members(self.a)), capacity - 1)
         actors = [self.user(), self.user()]
-        self.parallel([lambda actor=actor: self.rpc('join', actor, code=self.code(self.a)) for actor in actors])
+        if invited:
+            invites = [self.issue_invite(self.host), self.issue_invite(self.host)]
+            self.parallel([lambda actor=actor, invite=invite: self.invited_join(actor, self.a, invite)
+                           for actor, invite in zip(actors, invites)])
+        else:
+            self.parallel([lambda actor=actor: self.rpc('join', actor, code=self.code(self.a)) for actor in actors])
         rows = self.members(self.a)
         self.assertEqual(len(rows), capacity)
         accepted = {r[CONTRACT['columns']['member_user']] for r in rows} & set(actors)
