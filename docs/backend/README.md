@@ -8,6 +8,8 @@
 
 ดู [การเชื่อมต่อ Local Supabase](supabase-integration.md) สำหรับ adapter, ข้อกำหนดของ baseline และรายการ migration ที่ต้องตรวจบนฐานข้อมูลทดสอบ
 
+ดู [ผลทดสอบ Local Supabase จาก schema จริง](local-supabase-results.md) สำหรับผล restore, RPC/RLS และ browser sessions หลังลง migration
+
 ## Phase 1: ชุดทดสอบและ schema baseline
 
 ดู [คู่มือ Phase 1](phase1/README.md) สำหรับเครื่องมือ export แบบอ่านอย่างเดียว,
