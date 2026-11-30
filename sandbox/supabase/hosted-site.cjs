@@ -21,6 +21,7 @@ function hostedSite({supabaseUrl, publicKey, origin, turnstileSiteKey}) {
   const script = '<script defer src="./lobby.js">';
   const lobby = readFileSync(path.join(ROOT, 'sandbox/lobby.html'), 'utf8')
     .replace('<body>', '<body data-lobby-backend="supabase">')
+    .replace('href="./index.html"', 'href="https://kanison1111.github.io/math24-advanced/"')
     .replace(script, [
       '<script defer src="./supabase-sdk.js"></script>',
       '<script defer src="./supabase-config.js"></script>',
