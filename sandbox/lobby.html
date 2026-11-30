@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#F1F5F9">
   <title>ห้องทดสอบ Multiplayer · Math 24 Advanced</title>
   <link rel="stylesheet" href="./multiplayer.css">
   <script defer src="./lobby.js"></script>
 </head>
 <body>
 <main class="shell">
-  <header>
-    <a href="./index.html">← เล่นคนเดียว</a>
+  <header class="lobby-header">
     <h1>ห้องทดสอบ Multiplayer</h1>
+    <a href="./index.html">← เล่นคนเดียว</a>
   </header>
   <p class="notice">ห้องบนเซิร์ฟเวอร์ทดสอบในเครื่อง ใช้รหัสที่ได้จากเจ้าของห้อง ขณะนี้ทดสอบได้ถึงการเริ่มและจบรอบ การเล่นโจทย์และการคิดคะแนนออนไลน์อยู่ในขั้นถัดไป</p>
-  <p id="status" role="status">กำลังตรวจสอบห้องเดิม…</p>
+  <p id="status" class="connection-status" role="status">กำลังตรวจสอบห้องเดิม…</p>
   <p id="error" role="alert"></p>
   <div id="setup" hidden>
     <div id="signup-challenge" hidden>
@@ -62,66 +63,84 @@
       </form>
     </section>
   </div>
-  <section id="lobby" class="card" aria-labelledby="lobby-title" hidden>
-    <h2 id="lobby-title" tabindex="-1" style="overflow-wrap:anywhere"></h2>
-    <p>รหัสห้อง <strong id="lobby-code" class="code"></strong></p>
-    <p id="rules"></p>
-    <ul id="members" class="players"></ul>
-    <p id="phase" role="status"></p>
-    <div class="actions">
-      <button id="ready">พร้อมแข่งขัน</button>
-      <button id="start" class="primary">เริ่มรอบทดสอบ</button>
-      <button id="finish">จบรอบทดสอบ</button>
-      <button id="leave">ออกจากห้อง</button>
-    </div>
-    <div id="admission" hidden>
-      <p>เมื่อครบสามคนแรก ให้เจ้าของออกคำเชิญหนึ่งรหัสต่อผู้เล่นเพิ่มหนึ่งคน</p>
-      <button id="issue-invite">ออกคำเชิญใช้ครั้งเดียว</button>
-      <label id="issued-invite-field" hidden>ส่งคำเชิญนี้ให้ผู้เล่นพร้อมรหัสห้อง
-        <input id="issued-invite" readonly>
-      </label>
-      <form id="invite-batch-form" hidden>
-        <label>จำนวนคำเชิญ (1–49)<input id="invite-count" type="number" min="1" max="49" value="30" required></label>
-        <button id="issue-batch">สร้างชุดคำเชิญ</button>
-      </form>
-      <label id="invite-links-field" hidden>ส่งลิงก์คนละหนึ่งรายการ ใช้ได้ครั้งเดียวภายใน 15 นาที
-        <textarea id="invite-links" rows="5" readonly></textarea>
-      </label>
-    </div>
-    <section id="match" hidden aria-labelledby="match-title">
-      <h3 id="match-title">การแข่งขัน</h3>
-      <p id="match-details"></p>
-      <p id="match-timer" aria-label="เวลาแข่งขันที่เหลือ"></p>
-      <p id="match-score"></p>
-      <form id="answer-form" hidden>
-        <div id="match-cards" class="match-cards" aria-label="การ์ดโจทย์"></div>
-        <label>สูตรของคุณ<input id="match-expression" maxlength="160" autocomplete="off" required></label>
-        <div class="actions match-keys" aria-label="เครื่องหมาย">
-          <button type="button" data-formula="+">+</button><button type="button" data-formula="−">−</button>
-          <button type="button" data-formula="×">×</button><button type="button" data-formula="÷">÷</button>
-          <button type="button" data-formula="(">(</button><button type="button" data-formula=")">)</button>
-          <button type="button" class="advanced-key" data-formula="√(">√</button>
-          <button type="button" class="advanced-key" data-formula="!">!</button>
-          <button type="button" class="advanced-key" data-formula="^">ยกกำลัง</button>
-          <button type="button" class="advanced-key" data-formula="log(">log</button>
+  <section id="lobby" aria-labelledby="lobby-title" hidden>
+    <div class="card">
+      <div class="room-overview">
+        <div class="room-heading">
+          <h2 id="lobby-title" tabindex="-1"></h2>
+          <p id="rules"></p>
+          <p id="phase" role="status"></p>
         </div>
-        <div class="actions">
-          <button id="submit-answer" class="primary">ตรวจคำตอบ</button>
-          <button type="button" id="match-hint">คำใบ้</button>
-          <button type="button" id="match-skip">ข้ามข้อ</button>
+        <p class="room-code"><span>รหัสห้อง</span><strong id="lobby-code" class="code"></strong></p>
+      </div>
+      <div class="actions room-actions">
+        <button id="ready" class="primary">พร้อมแข่งขัน</button>
+        <button id="start" class="primary">เริ่มรอบทดสอบ</button>
+        <button id="finish">จบรอบทดสอบ</button>
+        <button id="leave">ออกจากห้อง</button>
+      </div>
+    </div>
+    <div class="room-content">
+      <section id="match" class="card" hidden aria-labelledby="match-title">
+        <div class="match-overview">
+          <h3 id="match-title" tabindex="-1">การแข่งขัน</h3>
+          <p id="match-timer" role="timer" aria-label="เวลาแข่งขันที่เหลือ"></p>
         </div>
-      </form>
-      <p id="hint-text"></p>
-      <p id="match-feedback" role="status"></p>
-    </section>
-    <p id="results-status"></p>
-    <ul id="results" class="players" hidden></ul>
+        <p id="match-details"></p>
+        <p id="match-time-warning" class="time-warning" role="status"></p>
+        <p id="match-score"></p>
+        <form id="answer-form" hidden>
+          <div id="match-cards" class="match-cards" aria-label="การ์ดโจทย์"></div>
+          <label>สูตรของคุณ<input id="match-expression" maxlength="160" autocomplete="off" required></label>
+          <div class="actions match-keys" aria-label="เครื่องหมาย">
+            <button type="button" data-formula="+">+</button><button type="button" data-formula="−">−</button>
+            <button type="button" data-formula="×">×</button><button type="button" data-formula="÷">÷</button>
+            <button type="button" data-formula="(">(</button><button type="button" data-formula=")">)</button>
+            <button type="button" class="advanced-key" data-formula="√(">√</button>
+            <button type="button" class="advanced-key" data-formula="!">!</button>
+            <button type="button" class="advanced-key" data-formula="^">ยกกำลัง</button>
+            <button type="button" class="advanced-key" data-formula="log(">log</button>
+          </div>
+          <div class="actions">
+            <button id="submit-answer" class="primary">ตรวจคำตอบ</button>
+            <button type="button" id="match-hint">คำใบ้</button>
+            <button type="button" id="match-skip">ข้ามข้อ</button>
+          </div>
+        </form>
+        <p id="hint-text"></p>
+        <p id="match-feedback" role="status"></p>
+      </section>
+      <section id="ranking-panel" class="card" aria-labelledby="ranking-title" hidden>
+        <h3 id="ranking-title">คะแนนและอันดับ</h3>
+        <p id="results-status" role="status"></p>
+        <ul id="results" class="players results" hidden></ul>
+      </section>
+      <section class="card roster-card" aria-labelledby="roster-title">
+        <h3 id="roster-title">ผู้เล่น</h3>
+        <ul id="members" class="players roster"></ul>
+      </section>
+      <section id="admission" class="card" aria-labelledby="teacher-title" hidden>
+        <h3 id="teacher-title">จัดการคำเชิญ</h3>
+        <p>เมื่อครบสามคนแรก ให้เจ้าของออกคำเชิญหนึ่งรหัสต่อผู้เล่นเพิ่มหนึ่งคน</p>
+        <button id="issue-invite">ออกคำเชิญใช้ครั้งเดียว</button>
+        <label id="issued-invite-field" hidden>ส่งคำเชิญนี้ให้ผู้เล่นพร้อมรหัสห้อง
+          <input id="issued-invite" readonly>
+        </label>
+        <form id="invite-batch-form" hidden>
+          <label>จำนวนคำเชิญ (1–49)<input id="invite-count" type="number" min="1" max="49" value="30" required></label>
+          <button id="issue-batch">สร้างชุดคำเชิญ</button>
+        </form>
+        <label id="invite-links-field" hidden>ส่งลิงก์คนละหนึ่งรายการ ใช้ได้ครั้งเดียวภายใน 15 นาที
+          <textarea id="invite-links" rows="5" readonly></textarea>
+        </label>
+      </section>
+    </div>
   </section>
-  <dialog id="leave-dialog" aria-labelledby="leave-title">
+  <dialog id="leave-dialog" aria-labelledby="leave-title" aria-describedby="leave-description">
     <h2 id="leave-title">ออกจากห้อง?</h2>
     <p id="leave-description"></p>
     <div class="actions">
-      <button id="cancel-leave" autofocus>อยู่ในห้องต่อ</button>
+      <button id="cancel-leave" autofocus>ยกเลิก</button>
       <button id="confirm-leave" class="primary">ยืนยันออกจากห้อง</button>
     </div>
   </dialog>

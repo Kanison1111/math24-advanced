@@ -3,330 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f9f9f7">
+  <meta name="theme-color" content="#F1F5F9">
   <title>Math 24 Advanced</title>
-  <style>
-    :root { color-scheme: light; }
-    * { box-sizing: border-box; }
-    html { -webkit-text-size-adjust: 100%; }
-    body { margin: 0; background: #faf1e2; color: #151515;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-    button, input, select { font: inherit; }
-    button { cursor: pointer; touch-action: manipulation; }
-    button:focus-visible, select:focus-visible { outline: 2px solid #222; outline-offset: 3px; }
-    .page { max-width: 604px; padding: 30px 14px 42px; margin: auto; }
-    header { text-align: center; margin: 0 0 22px; }
-    header h1 { margin: 0 0 6px; font-size: clamp(29px, 6.6vw, 38px);
-      letter-spacing: -.06em; line-height: 1.2; font-weight: 800; }
-    header p { margin: 0; font-size: 13px; color: #717171; }
-    .game { padding: 25px 25px 27px; border: 1px solid #e8e8e8;
-      background: #fff; border-radius: 22px; box-shadow: 0 12px 36px #00000005; }
-    .settings-row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 11px; }
-    .setting { min-width: 0; display: grid; gap: 7px; font-size: 12px; font-weight: 700; }
-    .setting select { display: block; width: 100%; min-width: 0; border-radius: 10px;
-      border: 1px solid #d3d3d3; background: #fff; color: #181818;
-      padding: 10px 11px; font-size: 13px; font-weight: 600; }
-    .difficulty-note { margin: 10px 2px 0; font-size: 11px; line-height: 1.5;
-      color: #767676; min-height: 17px; }
-    .target { margin: 23px 0 14px; text-align: center; font-weight: 750; font-size: 17px; }
-    .numbers { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 9px; margin-bottom: 22px; }
-    .tile { border: 1.5px solid #181818; border-radius: 13px; background: #fff;
-      display: grid; place-items: center; min-height: 74px;
-      font-size: clamp(27px,7vw,39px); font-weight: 750; line-height: 1;
-      font-variant-numeric: tabular-nums; }
-    .answer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .answer-label { display: block; font-size: 13px; font-weight: 700; }
-    .clear-link { border: 0; background: transparent; padding: 2px 4px;
-      color: #787878; text-decoration: underline; text-underline-offset: 3px;
-      font-size: 12px; font-weight: 500; }
-    .clear-link:hover { color: #161616; }
-    .formula-field { position: relative; min-height: 68px; border: 1.5px solid #262626;
-      border-radius: 13px; background: #fff; cursor: text;
-      display: flex; align-items: center; padding: 8px 15px; overflow-x: auto; }
-    .formula-field:focus-within { box-shadow: 0 0 0 2px #e5e5e5; }
-    #answer { position: absolute; left: 0; top: 0; width: 1px; height: 1px;
-      opacity: 0; z-index: -1; pointer-events: none; }
-    .formula-visual { display: flex; align-items: baseline; justify-content: center;
-      white-space: nowrap; min-width: 100%; min-height: 37px;
-      font-size: 24px; font-weight: 600; line-height: 1.35;
-      font-variant-numeric: lining-nums tabular-nums; user-select: none; }
-    .formula-text { white-space: pre; }
-    .formula-text[data-pos] { cursor: text; }
-    .placeholder { color: #9c9c9c; font-weight: 400; font-size: 17px; }
-    .sup-group { display: inline-flex; align-items: baseline; vertical-align: super;
-      font-size: .64em; line-height: 1.0; min-height: 15px;
-      margin-left: 1px; margin-right: 1px; font-weight: 650;
-      position: relative; top: -.4em; }
-    .sup-group:empty::before { content: ' '; display: inline-block; width: 10px; }
-    .math-caret { display: inline-block; vertical-align: -2px; background: #151515;
-      flex: 0 0 auto; width: 2px; height: 26px; margin-inline: 1px;
-      animation: caret-blink 1s steps(1) infinite; }
-    .sup-group .math-caret { width: 14px; height: 2px; margin-inline: 1px;
-      vertical-align: 3px; align-self: center; }
-    @keyframes caret-blink { 50% { opacity: 0; } }
-    .hint { font-size: 11px; line-height: 1.55; color: #777; text-align: center; margin: 9px 4px 0; }
-    .keypads { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-      gap: 13px; margin-top: 23px; }
-    .pad { min-width: 0; }
-    .ops-pad { border-left: 1px solid #e7e7e7; padding-left: 13px; }
-    .key-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
-    .key { display: grid; place-items: center; min-width: 0; min-height: 51px;
-      padding: 4px 1px; border-radius: 10px; border: 1px solid #e0e0e0;
-      background: #f7f7f7; color: #191919; font-size: 21px; font-weight: 650;
-      transition: background .12s ease; }
-    .key:hover { background: #ececec; }
-    .key:active { background: #dcdcdc; transform: scale(.97); }
-    .key.utility { font-size: 14px; color: #555; background: #f0f0f0; }
-    .key.dark { background: #171717; color: #fff; border-color: #171717; }
-    .key.dark:hover { background: #424242; }
-    .key[disabled] { opacity: .25; cursor: not-allowed; }
-    .key-spacer { pointer-events: none; }
-    .key sup { font-size: 12px; vertical-align: super; }
-    .log-mark { display: inline-block; white-space: nowrap; }
-    .log-mark sub { font-size: .62em; line-height: 0; vertical-align: sub; }
-    .actions { display: grid; grid-template-columns: 1.15fr 1fr 1fr .9fr;
-      gap: 8px; margin-top: 19px; }
-    .actions[data-hints="off"] { grid-template-columns: 1.2fr 1fr 1fr; }
-    .action.hint-action { background: #f3f3f3; }
-    .action[hidden] { display: none; }
-    .action[disabled] { color: #999; cursor: not-allowed; }
-    .action { border: 1px solid #dedede; border-radius: 11px; background: #fff;
-      color: #151515; min-height: 48px; font-size: 13px; font-weight: 700; padding: 8px 5px; }
-    .action:hover { background: #f3f3f3; }
-    .action:active { transform: scale(.98); }
-    .action.primary { background: #151515; color: #fff; border-color: #151515; }
-    .action.primary:hover { background: #3a3a3a; }
-    #message { min-height: 49px; margin: 18px 0 0; padding: 12px;
-      border: 1px solid #ebebeb; border-radius: 11px; background: #fafafa;
-      font-size: 13px; text-align: center; line-height: 1.55; overflow-wrap: anywhere; }
-    #message[data-status="success"] { border-color: #303030; background: #f1f1f1; font-weight: 700; }
-    #message[data-status="error"] { border-style: dashed; }
-    .solution-math { font-size: 17px; font-weight: 700; display: inline-block; padding-left: 3px; }
-    .rules { max-width: 600px; margin: 17px auto 0; text-align: center;
-      font-size: 12px; line-height: 1.7; color: #777; }
-    /* โซนเล่นคนเดียวอยู่ด้านบน โซน Multiplayer แยกไว้ด้านล่าง */
-    .singleplayer-label { margin: 0 0 12px; color: #555;
-      font-size: 13px; font-weight: 750; letter-spacing: .015em; }
-    .multiplayer-zone { margin-top: clamp(76px, 12vw, 116px); padding-top: 26px;
-      border-top: 1px solid #d5d5d5; }
-    .multiplayer-zone h2 { margin: 0 0 7px; font-size: 22px;
-      font-weight: 800; letter-spacing: -.03em; }
-    .multiplayer-zone p { margin: 0; color: #666;
-      font-size: 13px; line-height: 1.65; }
-    .multiplayer-cta { display: flex; align-items: center; justify-content: space-between;
-      gap: 14px; width: 100%; min-height: 52px; margin: 18px 0 0;
-      padding: 12px 16px; border: 1.5px solid #171717; border-radius: 12px;
-      color: #171717; background: #fff; font-size: 14px; font-weight: 750;
-      line-height: 1.5; text-decoration: none; }
-    .multiplayer-cta:hover { background: #f1f1f1; }
-    .multiplayer-cta:focus-visible { outline: 3px solid #171717; outline-offset: 3px; }
-    .multiplayer-cta-arrow { flex: 0 0 auto; display: inline-grid; place-items: center;
-      width: 32px; height: 32px; border: 1px solid #d5d5d5;
-      border-radius: 8px; font-size: 22px; line-height: 1; }
-
-    /* ปุ่มกติกาข้างชื่อเกม */
-    .title-row { display: flex; align-items: center; justify-content: center;
-      gap: 9px; margin-bottom: 6px; }
-    .title-row h1 { margin: 0; font-size: clamp(24px, 6vw, 38px); }
-    .rule-book { display: inline-grid; place-items: center; flex: 0 0 auto;
-      width: 36px; height: 36px; border: 1px solid #e5e5e5;
-      color: #1a1a1a; background: #fff; border-radius: 10px; padding: 0; }
-    .rule-book:hover, .rule-book:active { background: #eeeeee; }
-    .rule-book:focus-visible, .dialog-close:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
-    .rule-book svg { width: 20px; height: 20px; display: block; }
-    /* หน้าต่างกติกาแบบอ่านสบายบนมือถือ */
-    .rules-dialog { width: min(530px, calc(100vw - 26px));
-      max-height: min(88dvh, 850px); overflow-y: auto;
-      margin: auto; border: 1px solid #dedede; border-radius: 19px;
-      background: #fff; color: #161616; padding: 0;
-      box-shadow: 0 18px 60px #0003; }
-    .rules-dialog::backdrop { background: #0009; }
-    .rules-dialog-head { position: sticky; top: 0; z-index: 1;
-      display: flex; justify-content: space-between; align-items: center;
-      gap: 16px; padding: 18px 19px 13px; border-bottom: 1px solid #ececec;
-      background: #fff; }
-    .rules-dialog-head h2 { margin: 0; font-size: 20px; letter-spacing: -.025em; }
-    .dialog-close { border: 1px solid #e3e3e3; background: #f7f7f7; color: #171717;
-      border-radius: 9px; width: 36px; height: 36px; font-size: 21px; line-height: 1; }
-    .rules-dialog-content { padding: 7px 19px 23px; font-size: 14px; line-height: 1.75; }
-    .rules-dialog-content h3 { margin: 19px 0 5px; font-size: 15px; }
-    .rules-dialog-content p { margin: 5px 0 11px; }
-    .rules-dialog-content ul, .rules-dialog-content ol { padding-left: 23px; margin: 6px 0 12px; }
-    .rules-dialog-content li { margin: 4px 0; }
-    .rules-dialog-content code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      background: #f3f3f3; border-radius: 5px; padding: 1px 4px; }
-    .rules-example { background: #f6f6f6; border: 1px solid #e8e8e8;
-      padding: 10px 12px; border-radius: 10px; margin: 10px 0; }
-    .rules-muted { color: #646464; font-size: 12px; }
-    @media (max-width: 400px) {
-      .title-row { gap: 5px; }
-      .title-row h1 { font-size: clamp(23px, 6.1vw, 30px); }
-      .rule-book { width: 32px; height: 32px; border-radius: 9px; }
-      .rules-dialog-head { padding: 13px 15px 10px; }
-      .rules-dialog-content { padding: 6px 15px 19px; font-size: 13px; }
-    }
-    @media (min-width: 720px) {
-      .page { padding-top: 46px; }
-      .game { padding: 32px 35px 29px; }
-      .key { min-height: 55px; }
-    }
-    @media (max-width: 400px) {
-      .page { padding: 19px 9px 26px; }
-      .game { padding: 17px 13px 19px; border-radius: 16px; }
-      .target { font-size: 15px; margin-top: 21px; }
-      .tile { min-height: 66px; border-radius: 11px; }
-      .keypads { gap: 8px; margin-top: 20px; }
-      .ops-pad { padding-left: 8px; }
-      .key-grid { gap: 5px; }
-      .key { min-height: 46px; border-radius: 8px; font-size: 20px; }
-      .key.utility { font-size: 12px; }
-      .actions { gap: 7px; }
-      .action { font-size: 12px; }
-      .formula-visual { font-size: 22px; }
-    }
-    @media (prefers-reduced-motion: reduce) { .math-caret { animation: none; } }
-    /* โหมดแข่งยังคงหน้าจอแคบแบบมือถือเป็นหลัก */
-    .competition-setup { display: flex; align-items: end; flex-wrap: wrap;
-      gap: 9px; margin: 13px 0 0; }
-    .competition-setup .setting { flex: 1 1 135px; }
-    .competition-setup select { display: block; width: 100%; min-height: 42px;
-      padding: 8px 10px; border: 1px solid #d3d3d3; border-radius: 10px;
-      color: #191919; background: #fff; font-size: 13px; font-weight: 650; }
-    .competition-setup [hidden], .competition-progress[hidden] { display: none !important; }
-    .contest-start { min-height: 42px; background: #171717; color: white;
-      border: 1px solid #171717; border-radius: 10px; padding: 8px 13px;
-      font-size: 13px; font-weight: 750; }
-    .contest-start:hover { background: #3c3c3c; }
-    .contest-start.secondary { color: #171717; background: #fff; border-color: #cfcfcf; }
-    .contest-start.secondary:hover { background: #f0f0f0; }
-    .competition-progress { border: 1px solid #e6e6e6; border-radius: 10px;
-      background: #fcfcfc; padding: 10px 11px; margin-top: 12px;
-      text-align: center; font-size: 12px; line-height: 1.55; font-weight: 700; }
-    .competition-progress strong { font-variant-numeric: tabular-nums; }
-    .actions[data-competition="on"] { grid-template-columns: 1.2fr 1fr .9fr; }
-    .actions[data-competition="on"][data-hints="off"] { grid-template-columns: 1.2fr 1fr; }
-    .result-dialog .contest-result-content { text-align: center; padding: 20px; }
-    .result-big { font-size: 54px; letter-spacing: -.06em; font-weight: 850; }
-    .result-unit { margin: -2px 0 16px; color: #646464; font-size: 12px; }
-    .result-stats { display: grid; grid-template-columns: 1fr 1fr;
-      gap: 9px; margin: 12px 0 17px; }
-    .result-stats span { border: 1px solid #e5e5e5; background: #fafafa;
-      border-radius: 10px; padding: 13px 8px; font-size: 13px; }
-    .result-stats strong { display: block; font-size: 21px; }
-    .result-retry { width: 100%; margin-top: 10px; }
-    @media (max-width: 400px) {
-      .competition-setup .setting { flex-basis: 114px; }
-      .contest-start { width: 100%; }
-    }
-
-    /* แถบเวลาและคะแนนขนาดกะทัดรัดสำหรับมือถือ */
-    .score-board { margin: 13px 0 4px; padding: 13px 13px 10px;
-      background: #f7f7f7; border: 1px solid #e8e8e8; border-radius: 13px; }
-    .score-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-    .score-item { min-width: 0; text-align: center; }
-    .score-item + .score-item { border-left: 1px solid #dedede; }
-    .score-label { display: block; font-size: 11px; color: #666; font-weight: 600; }
-    .score-value { display: block; font-size: 22px; font-weight: 800;
-      font-variant-numeric: tabular-nums; margin-top: 3px; line-height: 1.3; }
-    .score-meta { display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #e6e6e6; }
-    .score-detail { margin: 0; color: #626262; line-height: 1.45; font-size: 11px; }
-    .reset-score { flex: 0 0 auto; font-size: 11px; border: 1px solid #d8d8d8;
-      border-radius: 8px; background: #fff; padding: 7px 9px; color: #333;
-      font-weight: 650; }
-    .reset-score:hover { background: #eaeaea; }
-    .score-board[data-state="solved"] .score-value:first-child { color: #151515; }
-    @media (max-width: 400px) {
-      .score-board { padding: 11px 9px 9px; }
-      .score-value { font-size: 20px; }
-      .score-detail, .reset-score { font-size: 10px; }
-      .reset-score { padding: 7px 6px; }
-    }
-
-    /* V1.0 UI refresh: อ้างอิงต้นแบบที่อนุมัติ โดยคงโครงสร้างและ logic เกมเดิม */
-    body { background: #f9f9f7; color: #181a1b; }
-    .page { max-width: 548px; padding: 30px 17px 78px; }
-    header { margin-bottom: 28px; }
-    header h1, .title-row h1 { font-size: clamp(27px, 6.4vw, 32px); }
-    header p { color: #606563; }
-    .singleplayer-label { margin: 0 0 13px; color: #666e6a; font-size: 12px; }
-    .game { padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-    .settings-row { gap: 12px; }
-    .setting { font-size: 12px; color: #4b5050; }
-    .setting select { min-height: 45px; font-size: 14px; border-color: #d5d8d4; }
-    .difficulty-note { font-size: 12px; color: #64686d; }
-    .score-board { margin: 22px 0 27px; padding: 14px 0;
-      background: transparent; border: 0; border-top: 1px solid #e3e5e1;
-      border-bottom: 1px solid #e3e5e1; border-radius: 0; }
-    .score-label { font-size: 12px; color: #626865; }
-    .score-value { font-size: 23px; }
-    .score-detail { font-size: 12px; }
-    .score-meta { margin-top: 12px; padding-top: 10px; }
-    .puzzle-caption { margin: 0 0 3px; text-align: center; color: #696e6a;
-      font-size: 13px; font-weight: 650; }
-    .target { margin: 0 0 19px; text-align: center; font-size: 29px;
-      font-weight: 850; letter-spacing: -.05em; line-height: 1.3; }
-    .numbers { gap: 10px; margin-bottom: 26px; }
-    .tile { min-height: 77px; background: #fff; border: 1px solid #dfe0dc;
-      border-radius: 14px; box-shadow: 0 3px 9px #00000005;
-      font-size: clamp(29px, 7vw, 35px); }
-    .answer-label { font-size: 14px; }
-    .formula-field { min-height: 65px; border-color: #afb4b0; }
-    .hint { font-size: 12px; color: #737a76; }
-    /* แป้นทั้งสองฝั่งใช้ระยะห่างตามต้นแบบที่อนุมัติ: 26px, มือถือเล็ก 18px */
-    .keypads { gap: 26px; margin-top: 21px; }
-    .ops-pad { border-left: 0; padding-left: 0; }
-    .pad-title { margin: 0 0 8px; color: #696d68; text-align: center;
-      font-size: 11px; font-weight: 750; }
-    .key { min-height: 49px; background: #fff; border-color: #e2e3df;
-      font-size: 19px; }
-    .key.utility { background: #e9ebe8; color: #3c403e; }
-    .actions, .actions[data-hints="off"] { margin-top: 25px; gap: 9px; }
-    .actions { grid-template-columns: 1.35fr 1fr 1fr; }
-    .actions[data-hints="off"] { grid-template-columns: 1.35fr 1fr; }
-    .actions[data-competition="on"] { grid-template-columns: 1.35fr 1fr; }
-    .actions[data-competition="on"][data-hints="off"] { grid-template-columns: 1fr; }
-    .action { min-width: 0; min-height: 49px; border-color: #daddd8;
-      background: #fff; font-size: 13px; }
-    .next-question { display: flex; align-items: center; justify-content: center;
-      gap: 9px; width: 100%; min-height: 57px; margin-top: 12px;
-      border: 1.5px solid #343737; border-radius: 12px; background: #fff;
-      color: #252727; font-size: 16px; font-weight: 750; }
-    .next-question span { font-size: 22px; line-height: 1; }
-    .next-question:hover { background: #edf0ec; }
-    .next-question:disabled { opacity: .5; cursor: not-allowed; }
-    #message { min-height: 31px; margin: 13px 0 0; padding: 5px 7px;
-      border: 0; background: transparent; color: #58625b; font-size: 13px; }
-    #message[data-status="error"] { border: 1px dashed #999; }
-    .multiplayer-zone { margin-top: 94px; }
-    .skip-dialog { max-width: min(420px, calc(100vw - 32px)); width: 100%; }
-    .skip-dialog-content { padding: 25px 21px 21px; }
-    .skip-dialog h2 { margin: 0 0 9px; font-size: 21px; line-height: 1.4; }
-    .skip-dialog p { margin: 0 0 18px; color: #5b605c;
-      font-size: 14px; line-height: 1.8; }
-    .skip-dialog-actions { display: grid; gap: 9px; }
-    .skip-dialog-actions button { min-height: 49px; border: 1px solid #d7dad5;
-      border-radius: 10px; color: #222; background: #fff; font-size: 14px; font-weight: 700; }
-    .skip-dialog-actions #skip-confirm { border-color: #202322;
-      color: #fff; background: #202322; }
-    @media (max-width: 400px) {
-      .page { padding: 22px 12px 70px; }
-      .game { padding: 0; border-radius: 0; }
-      .target { margin-top: 0; font-size: 27px; }
-      .tile { min-height: 68px; }
-      .keypads { gap: 18px; }
-      .ops-pad { padding-left: 0; }
-      .key { min-height: 47px; font-size: 19px; }
-      .multiplayer-zone { margin-top: 84px; }
-    }
-  </style>
+  <link rel="stylesheet" href="./singleplayer.css">
 </head>
 <body>
 <main class="page">
-  <header>
-    <div class="title-row">
+  <header class="site-header">
+    <div class="brand-mark" aria-hidden="true">24</div>
+    <div>
       <h1>Math 24 Advanced</h1>
-      <button type="button" class="rule-book" id="open-rules"
+      <p>เกมคณิตศาสตร์ 24 สำหรับมัธยมปลาย</p>
+    </div>
+    <button type="button" class="rule-book" id="open-rules"
         aria-label="อ่านกติกาการเล่นทั้งหมด" title="กติกาการเล่น"
         aria-haspopup="dialog" aria-controls="rules-dialog">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -336,131 +25,145 @@
           <path d="M12 6.6c2.6-2 5.5-2.5 9-1.8V19c-3.5-.8-6.4-.2-9 1.7"/>
           <path d="M12 6.6v14.1"/>
         </svg>
-      </button>
-    </div>
-    <p>เกมคณิตศาสตร์ 24 สำหรับมัธยมปลาย</p>
+    </button>
   </header>
-  <h2 class="singleplayer-label">เล่นคนเดียว · ฝึกซ้อมและแข่งขัน 10 ข้อ</h2>
-  <section class="game" aria-label="เกมคณิตศาสตร์ 24">
-    <div class="settings-row">
-      <div class="setting">
-        <label for="mode">รูปแบบการเล่น</label>
-        <select id="mode">
-          <option value="basic">พื้นฐาน</option>
-          <option value="advanced">ขั้นสูง</option>
-        </select>
-      </div>
-      <div class="setting">
-        <label for="difficulty">ความยากของโจทย์</label>
-        <select id="difficulty">
-          <option value="easy">ง่าย</option>
-          <option value="medium">ปานกลาง</option>
-          <option value="hard">ยาก</option>
-        </select>
-      </div>
-    </div>
-    <p class="difficulty-note" id="difficulty-note"></p>
-    <div class="competition-setup" id="competition-setup">
-      <div class="setting">
-        <label for="play-style">รูปแบบเกม</label>
-        <select id="play-style">
-          <option value="practice">ฝึกซ้อม</option>
-          <option value="competition">แข่งขัน 10 ข้อ</option>
-        </select>
-      </div>
-      <div class="setting contest-duration" id="contest-duration-box" hidden>
-        <label for="contest-duration">เวลาทั้งหมด</label>
-        <select id="contest-duration">
-          <option value="5">5 นาที</option>
-          <option value="10" selected>10 นาที</option>
-          <option value="15">15 นาที</option>
-        </select>
-      </div>
-      <button type="button" id="start-competition" class="contest-start" hidden>เริ่มการแข่งขัน</button>
-      <button type="button" id="view-contest-result" class="contest-start secondary" hidden>ดูผลรอบล่าสุด</button>
-    </div>
-    <div id="competition-progress" class="competition-progress" aria-live="polite" hidden></div>
-    <div class="score-board" id="score-board" aria-label="เวลาและคะแนนเกม">
-      <div class="score-grid">
-        <div class="score-item"><span class="score-label" id="timer-label">เวลาโจทย์นี้</span>
-          <strong class="score-value" id="timer" role="timer">00:00</strong></div>
-        <div class="score-item"><span class="score-label">คะแนนสะสม</span>
-          <strong class="score-value" id="score">0</strong></div>
-        <div class="score-item"><span class="score-label">ทำสำเร็จ</span>
-          <strong class="score-value" id="solved-count">0</strong></div>
-      </div>
-      <div class="score-meta">
-        <p class="score-detail" id="score-detail">ข้าม 0 · ดูเฉลย 0 · สำเร็จ 0%</p>
-        <button class="reset-score" type="button" id="reset-round">เริ่มรอบใหม่</button>
-      </div>
-    </div>
-    <p class="puzzle-caption">โจทย์ปัจจุบัน</p>
-    <p class="target">ทำให้ได้ 24</p>
-    <div class="numbers" id="numbers" aria-label="ตัวเลขโจทย์"></div>
-    <div class="answer-head">
-      <label class="answer-label" for="answer">สูตรของคุณ</label>
-      <button type="button" class="clear-link" id="clear">ล้างสูตร</button>
-    </div>
-    <div class="formula-field" id="formula-field" aria-label="แตะเพื่อพิมพ์สูตร">
-      <input id="answer" type="text" aria-label="สูตรคณิตศาสตร์" autocomplete="off"
-        autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">
-      <div class="formula-visual" id="formula-visual" aria-hidden="true"></div>
-    </div>
-    <p class="hint" id="entry-hint">พิมพ์ด้วยคีย์บอร์ด หรือกดปุ่มด้านล่างได้</p>
-    <div class="keypads">
-      <section class="pad" aria-label="แป้นตัวเลข">
-        <p class="pad-title">ตัวเลข</p>
-        <div class="key-grid">
-          <button type="button" class="key" data-insert="1">1</button>
-          <button type="button" class="key" data-insert="2">2</button>
-          <button type="button" class="key" data-insert="3">3</button>
-          <button type="button" class="key" data-insert="4">4</button>
-          <button type="button" class="key" data-insert="5">5</button>
-          <button type="button" class="key" data-insert="6">6</button>
-          <button type="button" class="key" data-insert="7">7</button>
-          <button type="button" class="key" data-insert="8">8</button>
-          <button type="button" class="key" data-insert="9">9</button>
-          <button type="button" class="key utility" id="negative-key" aria-label="ใส่จำนวนติดลบ">(−</button>
-          <button type="button" class="key" data-insert="0">0</button>
-          <button type="button" class="key utility" id="backspace" aria-label="ลบหนึ่งตัว">⌫</button>
-        </div>
-      </section>
-      <section class="pad ops-pad" aria-label="แป้นเครื่องหมาย">
-        <p class="pad-title">เครื่องหมาย</p>
-        <div class="key-grid">
-          <button type="button" class="key" data-insert="+">+</button>
-          <button type="button" class="key" data-insert="-">−</button>
-          <button type="button" class="key" data-insert="*">×</button>
-          <button type="button" class="key" data-insert="/">÷</button>
-          <button type="button" class="key special" id="power-key" aria-label="ยกกำลัง"><span>x<sup>n</sup></span></button>
-          <button type="button" class="key special" data-insert="√(" aria-label="รากที่สอง">√</button>
-          <button type="button" class="key special" data-insert="!">!</button>
-          <button type="button" class="key" data-insert="(">(</button>
-          <button type="button" class="key" data-insert=")">)</button>
-          <button type="button" class="key special" id="log-key" aria-label="ลอการิทึม ใส่ฐานก่อนแล้วใส่จำนวน" title="ใส่ฐานก่อน เช่น 2 แล้วกด log ตามด้วย 8">log</button>
-          <button type="button" class="key utility" id="exit-exponent" aria-label="ออกจากเลขชี้กำลังหรือเลื่อนเคอร์เซอร์ไปขวา">→</button>
-          <button type="button" class="key dark" id="equal" aria-label="ตรวจคำตอบ">=</button>
-        </div>
-      </section>
-    </div>
-    <div class="actions">
-      <button type="button" class="action primary" id="check">ตรวจคำตอบ</button>
-      <button type="button" class="action" id="solution">เฉลย</button>
-      <button type="button" class="action hint-action" id="hint-button" aria-label="ขอคำใบ้">คำใบ้</button>
-    </div>
-    <button type="button" class="next-question" id="new">ข้อถัดไป <span aria-hidden="true">→</span></button>
-    <p id="message" aria-live="polite">พร้อมเล่นแล้ว!</p>
-  </section>
-  <section class="multiplayer-zone" aria-labelledby="multiplayer-zone-title">
-    <h2 id="multiplayer-zone-title">เล่นกับเพื่อน · Multiplayer</h2>
-    <p>สร้างห้อง เข้าร่วมห้อง และดูอันดับร่วมกับเพื่อนในหน้า Multiplayer Online</p>
+  <nav class="mode-nav" aria-label="โหมดการเล่น">
+    <a href="#singleplayer" aria-current="location">เล่นคนเดียว</a>
     <a class="multiplayer-cta" href="https://math24-advanced-online.onrender.com/">
       <span>Multiplayer Online</span>
       <span class="multiplayer-cta-arrow" aria-hidden="true">→</span>
     </a>
+  </nav>
+  <h2 id="singleplayer" class="singleplayer-label">เล่นคนเดียว</h2>
+  <section class="game" aria-labelledby="singleplayer">
+    <div class="game-setup">
+      <h3 class="panel-title">ตั้งค่าและคะแนน</h3>
+      <div class="settings-row">
+        <div class="setting">
+          <label for="mode">รูปแบบการเล่น</label>
+          <select id="mode">
+            <option value="basic">พื้นฐาน</option>
+            <option value="advanced">ขั้นสูง</option>
+          </select>
+        </div>
+        <div class="setting">
+          <label for="difficulty">ความยากของโจทย์</label>
+          <select id="difficulty">
+            <option value="easy">ง่าย</option>
+            <option value="medium">ปานกลาง</option>
+            <option value="hard">ยาก</option>
+          </select>
+        </div>
+      </div>
+      <p class="difficulty-note" id="difficulty-note"></p>
+      <div class="competition-setup" id="competition-setup">
+        <div class="setting">
+          <label for="play-style">รูปแบบเกม</label>
+          <select id="play-style">
+            <option value="practice">ฝึกซ้อม</option>
+            <option value="competition">แข่งขัน 10 ข้อ</option>
+          </select>
+        </div>
+        <div class="setting contest-duration" id="contest-duration-box" hidden>
+          <label for="contest-duration">เวลาทั้งหมด</label>
+          <select id="contest-duration">
+            <option value="5">5 นาที</option>
+            <option value="10" selected>10 นาที</option>
+            <option value="15">15 นาที</option>
+          </select>
+        </div>
+        <button type="button" id="start-competition" class="contest-start" hidden>เริ่มการแข่งขัน</button>
+        <button type="button" id="view-contest-result" class="contest-start secondary" hidden>ดูผลรอบล่าสุด</button>
+      </div>
+      <div id="competition-progress" class="competition-progress" aria-live="polite" hidden></div>
+      <div class="score-board" id="score-board" aria-label="เวลาและคะแนนเกม">
+        <div class="score-grid">
+          <div class="score-item"><span class="score-label" id="timer-label">เวลาโจทย์นี้</span>
+            <strong class="score-value" id="timer" role="timer">00:00</strong></div>
+          <div class="score-item"><span class="score-label">คะแนนสะสม</span>
+            <strong class="score-value" id="score">0</strong></div>
+          <div class="score-item"><span class="score-label">ทำสำเร็จ</span>
+            <strong class="score-value" id="solved-count">0</strong></div>
+        </div>
+        <div class="score-meta">
+          <p class="score-detail" id="score-detail">ข้าม 0 · ดูเฉลย 0 · สำเร็จ 0%</p>
+          <button class="reset-score" type="button" id="reset-round">เริ่มรอบใหม่</button>
+        </div>
+        <p class="time-warning" id="solo-time-warning" role="status"></p>
+      </div>
+    </div>
+    <div class="game-play">
+      <p class="puzzle-caption">โจทย์ปัจจุบัน</p>
+      <p class="target">ทำให้ได้ 24</p>
+      <div class="numbers" id="numbers" aria-label="ตัวเลขโจทย์"></div>
+      <div class="answer-head">
+        <label class="answer-label" for="answer">สูตรของคุณ</label>
+        <button type="button" class="clear-link" id="clear">ล้างสูตร</button>
+      </div>
+      <div class="formula-field" id="formula-field" aria-label="แตะเพื่อพิมพ์สูตร">
+        <input id="answer" type="text" aria-label="สูตรคณิตศาสตร์" autocomplete="off"
+          autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">
+        <div class="formula-visual" id="formula-visual" aria-hidden="true"></div>
+      </div>
+      <p class="hint" id="entry-hint">พิมพ์ด้วยคีย์บอร์ด หรือกดปุ่มด้านล่างได้</p>
+      <div class="keypads">
+        <section class="pad" aria-label="แป้นตัวเลข">
+          <p class="pad-title">ตัวเลข</p>
+          <div class="key-grid">
+            <button type="button" class="key" data-insert="1">1</button>
+            <button type="button" class="key" data-insert="2">2</button>
+            <button type="button" class="key" data-insert="3">3</button>
+            <button type="button" class="key" data-insert="4">4</button>
+            <button type="button" class="key" data-insert="5">5</button>
+            <button type="button" class="key" data-insert="6">6</button>
+            <button type="button" class="key" data-insert="7">7</button>
+            <button type="button" class="key" data-insert="8">8</button>
+            <button type="button" class="key" data-insert="9">9</button>
+            <button type="button" class="key utility" id="negative-key" aria-label="ใส่จำนวนติดลบ">(−</button>
+            <button type="button" class="key" data-insert="0">0</button>
+            <button type="button" class="key utility" id="backspace" aria-label="ลบหนึ่งตัว">⌫</button>
+          </div>
+        </section>
+        <section class="pad ops-pad" aria-label="แป้นเครื่องหมาย">
+          <p class="pad-title">เครื่องหมาย</p>
+          <div class="key-grid">
+            <button type="button" class="key" data-insert="+">+</button>
+            <button type="button" class="key" data-insert="-">−</button>
+            <button type="button" class="key" data-insert="*">×</button>
+            <button type="button" class="key" data-insert="/">÷</button>
+            <button type="button" class="key special" id="power-key" aria-label="ยกกำลัง"><span>x<sup>n</sup></span></button>
+            <button type="button" class="key special" data-insert="√(" aria-label="รากที่สอง">√</button>
+            <button type="button" class="key special" data-insert="!">!</button>
+            <button type="button" class="key" data-insert="(">(</button>
+            <button type="button" class="key" data-insert=")">)</button>
+            <button type="button" class="key special" id="log-key" aria-label="ลอการิทึม ใส่ฐานก่อนแล้วใส่จำนวน" title="ใส่ฐานก่อน เช่น 2 แล้วกด log ตามด้วย 8">log</button>
+            <button type="button" class="key utility" id="exit-exponent" aria-label="ออกจากเลขชี้กำลังหรือเลื่อนเคอร์เซอร์ไปขวา">→</button>
+            <button type="button" class="key dark" id="equal" aria-label="ตรวจคำตอบ">=</button>
+          </div>
+        </section>
+      </div>
+      <div class="actions">
+        <button type="button" class="action primary" id="check">ตรวจคำตอบ</button>
+        <button type="button" class="action" id="solution">เฉลย</button>
+        <button type="button" class="action hint-action" id="hint-button" aria-label="ขอคำใบ้">คำใบ้</button>
+      </div>
+      <button type="button" class="next-question" id="new">ข้อถัดไป <span aria-hidden="true">→</span></button>
+      <p id="message" aria-live="polite">พร้อมเล่นแล้ว!</p>
+    </div>
   </section>
+
 </main>
 
+<dialog class="rules-dialog skip-dialog" id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
+  <div class="skip-dialog-content">
+    <h2 id="reset-title">เริ่มรอบใหม่?</h2>
+    <p id="reset-description"></p>
+    <div class="skip-dialog-actions">
+      <button type="button" id="reset-cancel" autofocus>เล่นต่อ</button>
+      <button type="button" id="reset-confirm">ยืนยันเริ่มใหม่</button>
+    </div>
+  </div>
+</dialog>
 <dialog class="rules-dialog skip-dialog" id="skip-confirm-dialog" aria-labelledby="skip-confirm-title" aria-describedby="skip-confirm-description">
   <div class="skip-dialog-content">
     <h2 id="skip-confirm-title">ข้ามไปข้อถัดไป?</h2>
@@ -610,6 +313,7 @@
     }
     const scoreBoard = document.getElementById('score-board');
     const timerEl = document.getElementById('timer');
+    const timerWarning = document.getElementById('solo-time-warning');
     const scoreEl = document.getElementById('score');
     const solvedCountEl = document.getElementById('solved-count');
     const scoreDetailEl = document.getElementById('score-detail');
@@ -643,8 +347,11 @@
         : `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
     }
     function renderScore() {
+      const remaining = contestTimeLeft();
+      const warning = competition?.active && remaining > 0 && remaining <= 30000 ? 'เหลือเวลาไม่เกิน 30 วินาที' : '';
+      if (timerWarning.textContent !== warning) timerWarning.textContent = warning;
       if (inContestView()) {
-        timerEl.textContent = formatRemaining(contestTimeLeft());
+        timerEl.textContent = formatRemaining(remaining);
         scoreEl.textContent = competition.score.toLocaleString('th-TH');
         solvedCountEl.textContent = String(competition.solved);
         scoreDetailEl.textContent = `ทำแล้ว ${competition.completed}/10 · ข้าม ${competition.skipped} · ทำถูก ${competition.solved}`;
@@ -694,13 +401,24 @@
       renderScore();
       return awarded;
     }
+    const resetDialog = document.getElementById('reset-dialog');
+    let resetCompetition;
+    function askReset() {
+      resetCompetition = competition?.active ? competition : null;
+      document.getElementById('reset-title').textContent = resetCompetition ? 'ยุติการแข่งขัน?' : 'เริ่มรอบใหม่?';
+      document.getElementById('reset-description').textContent = resetCompetition
+        ? 'คะแนนรอบแข่งขันจะไม่รวมกับคะแนนฝึกซ้อม'
+        : 'คะแนนและสถิติฝึกซ้อมทั้งหมดจะถูกล้าง';
+      document.getElementById('reset-confirm').textContent = resetCompetition ? 'ยุติการแข่งขัน' : 'ยืนยันเริ่มใหม่';
+      resetDialog.showModal();
+    }
     function resetRound() {
-      if (competition?.active) {
-        if (!window.confirm('ยุติการแข่งขันรอบนี้ใช่ไหม? คะแนนรอบแข่งขันจะไม่รวมกับคะแนนฝึกซ้อม')) return;
-        finishCompetition('quit');
+      resetDialog.close();
+      if (resetCompetition) {
+        if (competition === resetCompetition && competition.active) finishCompetition('quit');
         return;
       }
-      if (!window.confirm('ล้างคะแนนและสถิติฝึกซ้อมทั้งหมด แล้วเริ่มรอบใหม่ใช่ไหม?')) return;
+      if (competition?.active) return;
       stats = emptyStats();
       saveStats();
       competition = null;
@@ -713,7 +431,9 @@
       if (competition?.active && contestTimeLeft() <= 0) finishCompetition('time');
       else if (puzzleStatus === 'active' || inContestView()) renderScore();
     }, 250);
-    document.getElementById('reset-round').addEventListener('click', resetRound);
+    document.getElementById('reset-round').addEventListener('click', askReset);
+    document.getElementById('reset-cancel').addEventListener('click', () => resetDialog.close());
+    document.getElementById('reset-confirm').addEventListener('click', resetRound);
     // V0.8: คำใบ้เฉพาะง่าย (2 ครั้ง) / ปานกลาง (1 ครั้ง) / ยาก (ไม่มี)
     const hintButton = document.getElementById('hint-button');
     const actionsBox = document.querySelector('.actions');
@@ -1072,6 +792,7 @@
       // หากหมดเวลาในขณะที่หน้าต่างยืนยันข้ามข้อเปิดอยู่ ให้ปิดก่อนแสดงผลแข่งขัน
       const skipDialog = document.getElementById('skip-confirm-dialog');
       if (skipDialog.open) skipDialog.close();
+      if (resetDialog.open) resetDialog.close();
       if (puzzleStatus === 'active') {
         // เมื่อหมดเวลา/ยุติ: ข้อที่กำลังทำยังไม่ถือว่าข้ามด้วยตนเอง
         stoppedElapsedMs = elapsedMs();

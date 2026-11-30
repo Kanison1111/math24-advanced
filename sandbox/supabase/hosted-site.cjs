@@ -21,6 +21,9 @@ function hostedSite({supabaseUrl, publicKey, origin, turnstileSiteKey}) {
   const script = '<script defer src="./lobby.js">';
   const lobby = readFileSync(path.join(ROOT, 'sandbox/lobby.html'), 'utf8')
     .replace('<body>', '<body data-lobby-backend="supabase">')
+    .replaceAll('ห้องทดสอบ Multiplayer', 'Multiplayer Online')
+    .replace('เริ่มรอบทดสอบ', 'เริ่มการแข่งขัน')
+    .replace('จบรอบทดสอบ', 'จบการแข่งขัน')
     .replace('href="./index.html"', 'href="https://kanison1111.github.io/math24-advanced/"')
     .replace(script, [
       '<script defer src="./supabase-sdk.js"></script>',
@@ -37,6 +40,8 @@ function hostedSite({supabaseUrl, publicKey, origin, turnstileSiteKey}) {
   file('/supabase-sdk.js', 'text/javascript', 'sandbox/supabase/node_modules/@supabase/supabase-js/dist/umd/supabase.js');
   file('/supabase-adapter.js', 'text/javascript', 'sandbox/supabase/adapter.js');
   file('/lobby.js', 'text/javascript', 'sandbox/lobby.js');
+  file('/theme.css', 'text/css', 'theme.css');
+  file('/singleplayer.css', 'text/css', 'singleplayer.css');
   file('/multiplayer.css', 'text/css', 'multiplayer.css');
   file('/index.html', 'text/html', 'index.html');
   file('/math24-rules.js', 'text/javascript', 'math24-rules.js');

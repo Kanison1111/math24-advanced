@@ -1,4 +1,4 @@
-"""Browser regression tests against the unmodified inline game script."""
+"""Browser regression tests for Singleplayer."""
 from datetime import datetime, timezone
 import functools
 import http.server
@@ -7,7 +7,7 @@ from pathlib import Path
 import threading
 import unittest
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -293,6 +293,38 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.js('contestTimeLeft()'),0)
         self.solve()
         self.assertEqual(self.js('[competition.score,competition.solved,competition.skipped]'),[0,0,0])
+
+    def test_reset_confirmation_can_be_dismissed_or_applied(self):
+        self.solve()
+        score = self.js('stats.score')
+        reset = self.page.locator('#reset-round')
+        reset.click()
+        expect(self.page.locator('#reset-cancel')).to_be_focused()
+        self.page.keyboard.press('Escape')
+        expect(reset).to_be_focused()
+        self.assertEqual(self.js('stats.score'), score)
+
+        reset.click()
+        self.page.locator('#reset-confirm').click()
+        expect(self.page.locator('#reset-dialog')).to_be_hidden()
+        self.assertEqual(self.js('[stats.score,stats.solved]'), [0, 0])
+
+    def test_timeout_replaces_pending_quit_confirmation(self):
+        self.contest()
+        duration = self.js('competition.endsAt - Date.now()')
+        warning = self.page.locator('#solo-time-warning')
+        self.page.clock.run_for(duration - 31000)
+        expect(warning).to_be_empty()
+        self.page.clock.run_for(1000)
+        expect(warning).to_have_text('เหลือเวลาไม่เกิน 30 วินาที')
+
+        self.page.locator('#reset-round').click()
+        expect(self.page.locator('#reset-dialog')).to_be_visible()
+        self.page.clock.run_for(30000)
+        expect(self.page.locator('#reset-dialog')).to_be_hidden()
+        expect(self.page.locator('#contest-result-dialog')).to_be_visible()
+        expect(warning).to_be_empty()
+        self.assertEqual(self.js('competition.reason'), 'time')
 
     def test_ten_questions_finish_and_practice_stats_isolated(self):
         before = self.js('JSON.stringify(stats)')
