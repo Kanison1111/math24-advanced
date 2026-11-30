@@ -171,3 +171,14 @@ test('an application-level quota denial remains distinct from a network error', 
   await assert.rejects(app.transport.request('create', settings), {message: 'rate_limited'});
   assert.equal(app.requests.filter(r => r.path.includes('/rpc/')).length, 1);
 });
+
+test('the hosted lobby links players back to the original GitHub Pages origin and subpath', () => {
+  const {hostedSite} = require('./hosted-site.cjs');
+  const assets = hostedSite({
+    origin: 'https://math24-advanced-online.onrender.com',
+    supabaseUrl: 'https://navigation.supabase.invalid',
+    publicKey: 'sb_publishable_navigation_fixture',
+  });
+  assert.match(assets.get('/').content,
+    /<a href="https:\/\/kanison1111\.github\.io\/math24-advanced\/">← เล่นคนเดียว<\/a>/);
+});
