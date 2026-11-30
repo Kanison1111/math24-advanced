@@ -1,6 +1,8 @@
 **
 !Dockerfile
 !index.html
+!theme.css
+!singleplayer.css
 !math24-rules.js
 !multiplayer.html
 !multiplayer.css

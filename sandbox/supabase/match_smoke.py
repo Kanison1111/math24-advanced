@@ -74,11 +74,12 @@ def answer(page, code, state):
 
 
 def skip_to_end(page):
-    page.on("dialog", lambda dialog: dialog.accept())
     for _ in range(5):
         if page.locator("#match-skip").is_visible():
             current = page.locator("#match-details").inner_text()
             page.locator("#match-skip").click()
+            expect(page.locator("#leave-dialog")).to_be_visible()
+            page.locator("#confirm-leave").click()
             expect(page.locator("#match-details")).not_to_have_text(current)
 
 

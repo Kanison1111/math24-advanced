@@ -20,6 +20,8 @@ COOKIE = "math24_sandbox"
 ASSETS = {
     "/": ("sandbox/lobby.html", "text/html"),
     "/lobby.js": ("sandbox/lobby.js", "text/javascript"),
+    "/theme.css": ("theme.css", "text/css"),
+    "/singleplayer.css": ("singleplayer.css", "text/css"),
     "/multiplayer.css": ("multiplayer.css", "text/css"),
     "/math24-rules.js": ("math24-rules.js", "text/javascript"),
     "/index.html": ("index.html", "text/html"),
