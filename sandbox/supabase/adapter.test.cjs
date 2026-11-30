@@ -9,9 +9,9 @@ const fields = require('./mapping.example.json');
 const host = {id: 'actor-a', is_anonymous: true};
 const member = {id: 'actor-b', is_anonymous: true};
 
-function fixture(user = host) {
+function fixture(user = host, mapping = fields) {
   let rows = [];
-  let rpcResult = {};
+  let rpcResult = {ok: true, room_id: 'room-a'};
   const requests = [];
   const session = {
     user, access_token: 'test-token', refresh_token: 'test-refresh', token_type: 'bearer',
@@ -48,8 +48,14 @@ function fixture(user = host) {
         };
         requests.push(request);
         if (request.path === '/rest/v1/math24_rooms') return Response.json(rows);
-        if (request.path.endsWith('/math24_create_room')) rows = [room];
-        if (request.path.endsWith('/math24_join_room') && request.body.p_code === '000123') rows = [room];
+        if (request.path.endsWith('/math24_create_room') && rpcResult.ok) {
+          room.hostRole = request.body.p_host_role;
+          rows = [room];
+        }
+        if (request.path.endsWith('/math24_join_room')) {
+          if (request.body.p_code !== '000123') return Response.json({ok: false, error: 'room_unavailable'});
+          rows = [room];
+        }
         if (request.path.endsWith('/math24_set_ready') && rpcResult === true) {
           const caller = room.members.find(row => row.actor === user.id);
           caller.ready = request.body.p_ready;
@@ -62,7 +68,7 @@ function fixture(user = host) {
     },
   });
   return {
-    transport: createSupabaseLobbyTransport(client, fields), room, requests,
+    transport: createSupabaseLobbyTransport(client, mapping), room, requests,
     setRows: value => { rows = value; },
     setResult: value => { rpcResult = value; },
   };
@@ -147,4 +153,32 @@ test('observer and finish are withheld until a server contract supports them', a
     message: 'unsupported_operation',
   });
   assert.deepEqual(app.requests, []);
+});
+
+
+test('observer mode is projected from the room column and sent only via the reviewed overload', async () => {
+  const app = fixture(host, {...fields, rooms: {...fields.rooms, hostRole: 'host_role'}});
+  const room = await app.transport.request('create', {...settings, hostRole: 'observer'});
+  assert.equal(app.requests[1].body.p_host_role, 'observer');
+  assert.equal(room.hostRole, 'observer');
+  assert.equal(room.members.find(row => row.self).observer, true);
+  assert.equal(room.canStart, false);
+});
+
+test('an application-level quota denial remains distinct from a network error', async () => {
+  const app = fixture();
+  app.setResult({ok: false, error: 'rate_limited'});
+  await assert.rejects(app.transport.request('create', settings), {message: 'rate_limited'});
+  assert.equal(app.requests.filter(r => r.path.includes('/rpc/')).length, 1);
+});
+
+test('the hosted lobby links players back to the original GitHub Pages origin and subpath', () => {
+  const {hostedSite} = require('./hosted-site.cjs');
+  const assets = hostedSite({
+    origin: 'https://math24-advanced-online.onrender.com',
+    supabaseUrl: 'https://navigation.supabase.invalid',
+    publicKey: 'sb_publishable_navigation_fixture',
+  });
+  assert.match(assets.get('/').content,
+    /<a href="https:\/\/kanison1111\.github\.io\/math24-advanced\/">← เล่นคนเดียว<\/a>/);
 });

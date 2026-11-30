@@ -1,4 +1,4 @@
-"""Functional coverage of the isolated static multiplayer prototype."""
+"""Coverage of multiplayer navigation and the isolated static prototype."""
 import functools
 import http.server
 import os
@@ -140,7 +140,12 @@ class MultiplayerTests(unittest.TestCase):
 
     def test_subpath_navigation_and_keyboard(self):
         self.page.goto(self.url)
-        self.page.get_by_role('link',name='Multiplayer · ทดลองห้องแข่งขัน V1.0').click()
+        online = 'https://math24-advanced-online.onrender.com/'
+        self.page.route(online, lambda route: route.fulfill(status=200, body='Multiplayer Online'))
+        self.page.get_by_role('link', name='Multiplayer Online').click()
+        self.assertEqual(self.page.url, online)
+
+        self.page.goto(self.url + 'multiplayer.html')
         self.visible('create-panel')
         self.page.locator('#join-tab').focus(); self.page.keyboard.press('Enter')
         self.assertTrue(self.page.locator('#join-title').evaluate('el => el === document.activeElement'))

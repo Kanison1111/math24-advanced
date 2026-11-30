@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!index.html
+!math24-rules.js
+!multiplayer.html
+!multiplayer.css
+!multiplayer.js
+!sandbox/
+!sandbox/lobby.html
+!sandbox/lobby.js
+!sandbox/supabase/
+!sandbox/supabase/package.json
+!sandbox/supabase/package-lock.json
+!sandbox/supabase/competition.cjs
+!sandbox/supabase/adapter.js
+!sandbox/supabase/hosted-site.cjs

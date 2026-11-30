@@ -8,6 +8,14 @@
 
 ดู [การเชื่อมต่อ Local Supabase](supabase-integration.md) สำหรับ adapter, ข้อกำหนดของ baseline และรายการ migration ที่ต้องตรวจบนฐานข้อมูลทดสอบ
 
+ดู [ผลทดสอบ Local Supabase จาก schema จริง](local-supabase-results.md) สำหรับผล restore, RPC/RLS และ browser sessions หลังลง migration
+
+ดู [ระบบแข่งขันออนไลน์และแผน rollout/rollback](online-rollout.md) สำหรับงานเพิ่มเติมใน Draft PR #24
+
+ดู [เตรียม HTTPS staging และทดสอบห้องเรียน 50 สมาชิก](classroom-staging.md) สำหรับไฟล์ deploy, CAPTCHA, Auth และขั้นตอนทดสอบจากมือถือ
+
+ดู [SQL bootstrap สำหรับ Supabase staging ใหม่](staging-bootstrap.md) สำหรับลำดับรันและ rollback โดยคง object ของ Supabase เดิม
+
 ## Phase 1: ชุดทดสอบและ schema baseline
 
 ดู [คู่มือ Phase 1](phase1/README.md) สำหรับเครื่องมือ export แบบอ่านอย่างเดียว,

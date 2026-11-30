@@ -17,6 +17,11 @@
   <p id="status" role="status">กำลังตรวจสอบห้องเดิม…</p>
   <p id="error" role="alert"></p>
   <div id="setup" hidden>
+    <div id="signup-challenge" hidden>
+      <p>ยืนยันว่าเป็นมนุษย์ก่อนสร้างหรือเข้าร่วมห้องครั้งแรก</p>
+      <div id="signup-widget"></div>
+      <p id="signup-feedback" role="status"></p>
+    </div>
     <nav aria-label="เมนูห้องแข่งขัน">
       <button id="create-tab" aria-current="page">สร้างห้อง</button>
       <button id="join-tab">เข้าร่วมห้อง</button>
@@ -50,6 +55,9 @@
       <form id="join-form">
         <label>ชื่อเล่น<input name="nickname" required maxlength="24" autocomplete="nickname"></label>
         <label>รหัสห้อง 6 หลัก<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+        <label id="invite-field" hidden>คำเชิญใช้ครั้งเดียว (ถ้ามี)
+          <input name="invite" disabled autocomplete="off" maxlength="32" pattern="[0-9A-Fa-f]{32}">
+        </label>
         <button id="join" class="primary">เข้าห้อง</button>
       </form>
     </section>
@@ -66,6 +74,46 @@
       <button id="finish">จบรอบทดสอบ</button>
       <button id="leave">ออกจากห้อง</button>
     </div>
+    <div id="admission" hidden>
+      <p>เมื่อครบสามคนแรก ให้เจ้าของออกคำเชิญหนึ่งรหัสต่อผู้เล่นเพิ่มหนึ่งคน</p>
+      <button id="issue-invite">ออกคำเชิญใช้ครั้งเดียว</button>
+      <label id="issued-invite-field" hidden>ส่งคำเชิญนี้ให้ผู้เล่นพร้อมรหัสห้อง
+        <input id="issued-invite" readonly>
+      </label>
+      <form id="invite-batch-form" hidden>
+        <label>จำนวนคำเชิญ (1–49)<input id="invite-count" type="number" min="1" max="49" value="30" required></label>
+        <button id="issue-batch">สร้างชุดคำเชิญ</button>
+      </form>
+      <label id="invite-links-field" hidden>ส่งลิงก์คนละหนึ่งรายการ ใช้ได้ครั้งเดียวภายใน 15 นาที
+        <textarea id="invite-links" rows="5" readonly></textarea>
+      </label>
+    </div>
+    <section id="match" hidden aria-labelledby="match-title">
+      <h3 id="match-title">การแข่งขัน</h3>
+      <p id="match-details"></p>
+      <p id="match-timer" aria-label="เวลาแข่งขันที่เหลือ"></p>
+      <p id="match-score"></p>
+      <form id="answer-form" hidden>
+        <div id="match-cards" class="match-cards" aria-label="การ์ดโจทย์"></div>
+        <label>สูตรของคุณ<input id="match-expression" maxlength="160" autocomplete="off" required></label>
+        <div class="actions match-keys" aria-label="เครื่องหมาย">
+          <button type="button" data-formula="+">+</button><button type="button" data-formula="−">−</button>
+          <button type="button" data-formula="×">×</button><button type="button" data-formula="÷">÷</button>
+          <button type="button" data-formula="(">(</button><button type="button" data-formula=")">)</button>
+          <button type="button" class="advanced-key" data-formula="√(">√</button>
+          <button type="button" class="advanced-key" data-formula="!">!</button>
+          <button type="button" class="advanced-key" data-formula="^">ยกกำลัง</button>
+          <button type="button" class="advanced-key" data-formula="log(">log</button>
+        </div>
+        <div class="actions">
+          <button id="submit-answer" class="primary">ตรวจคำตอบ</button>
+          <button type="button" id="match-hint">คำใบ้</button>
+          <button type="button" id="match-skip">ข้ามข้อ</button>
+        </div>
+      </form>
+      <p id="hint-text"></p>
+      <p id="match-feedback" role="status"></p>
+    </section>
     <p id="results-status"></p>
     <ul id="results" class="players" hidden></ul>
   </section>

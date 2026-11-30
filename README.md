@@ -53,11 +53,14 @@ CHROMIUM_PATH=/usr/bin/chromium python3 -B -m unittest discover -s tests -v
 
 ## V1.0 ระยะแรก · Multiplayer UI Prototype
 
-เปิด `multiplayer.html` หรือกดลิงก์ Multiplayer บนหน้าเกม มีหน้าสร้างห้อง,
+ปุ่ม **Multiplayer Online** บนหน้าเกมเปิดบริการบน Render และลิงก์
+**เล่นคนเดียว** บน Render พากลับไปยังหน้าเกมบน GitHub Pages เดิม
+
+หน้า `multiplayer.html` ยังเปิดโดยตรงได้สำหรับดูตัวอย่างหน้าสร้างห้อง,
 เข้าร่วม, ห้องรอ และ Ranking ธีมขาวดำ รองรับมือถือและ GitHub Pages ใต้ subpath
 ใช้ HTML/CSS/JavaScript ธรรมดา ไม่ต้อง build
 
-**เป็นข้อมูลจำลองทั้งหมด** ไม่มี Supabase, ผู้เล่นจริง, การส่งคำตอบ หรือการแข่งขัน
+**หน้า Prototype ใช้ข้อมูลจำลองทั้งหมด** ไม่มี Supabase, ผู้เล่นจริง, การส่งคำตอบ หรือการแข่งขัน
 หลายคนจริง ข้อมูลอยู่ในหน่วยความจำและล้างเมื่อรีเฟรช หน้าเกมเดิมยังเล่นฝึกซ้อมและ
 แข่งขันคนเดียวได้ตามเดิม ไม่เปลี่ยน Parser, Solver, คะแนน หรือกติกาเดิม
 

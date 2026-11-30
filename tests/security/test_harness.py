@@ -5,14 +5,14 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/security'))
-from local_db import Blocked, CONTAINER, LocalDB, SqlError, ident, literal, validate_container
+from local_db import Blocked, CONTAINER, LocalDB, STAGING_PROJECT, SqlError, ident, literal, validate_container
 from review_baseline import findings
 from run_security import validate_contract
-from restore_baseline import validate_restore_text
+from restore_baseline import local_restore_sql, validate_restore_text
 
 
 class HarnessGuards(unittest.TestCase):
@@ -66,6 +66,33 @@ class HarnessGuards(unittest.TestCase):
             with self.assertRaises(Blocked):
                 validate_restore_text(text)
 
+    def test_local_bootstrap_preserves_reviewed_function_bytes(self):
+        db = Mock()
+        db.rows.side_effect = [[{'major': 17}], [], [{'owner': 'pg_database_owner'}],
+                               [{'rolsuper': False}]]
+        body = 'CREATE FUNCTION public.rls_auto_enable() RETURNS event_trigger AS $$\r\nBEGIN\r\nEND\r\n$$;'
+        original = 'CREATE SCHEMA public;\n' + body + '\nCREATE EVENT TRIGGER ensure_rls ON ddl_command_end;'
+        metadata = {'postgres_major': 17, 'event_triggers': [
+            {'name': 'ensure_rls', 'owner': 'postgres', 'function': 'public.rls_auto_enable'},
+        ]}
+        sql = local_restore_sql(db, original, metadata)
+        self.assertIn(body, sql)
+        self.assertIn('CREATE SCHEMA IF NOT EXISTS public;', sql)
+        self.assertIn('ALTER ROLE postgres SUPERUSER;\nCREATE EVENT TRIGGER ensure_rls', sql)
+        self.assertTrue(sql.rstrip().endswith('ALTER ROLE postgres NOSUPERUSER;'))
+
+    def test_local_restore_rejects_existing_event_trigger_or_major_mismatch(self):
+        for replies in ([[{'major': 17}], [{'exists': 1}]], [[{'major': 18}]]):
+            db = Mock()
+            db.rows.side_effect = replies
+            with self.subTest(replies=replies), self.assertRaises(Blocked):
+                local_restore_sql(db, 'CREATE SCHEMA public;', {'postgres_major': 17})
+
+    def test_matching_official_supabase_ghcr_image_is_allowed(self):
+        info = self.info()
+        info['Config']['Image'] = 'ghcr.io/supabase/postgres:17.12.0.002'
+        validate_container(info)
+
     def test_secret_patterns_are_detected_without_returning_value(self):
         secret = 'sb_secret_' + 'A' * 25
         self.assertEqual(findings(secret), ['secret-key'])
@@ -93,6 +120,7 @@ class HarnessGuards(unittest.TestCase):
     def test_sql_errors_keep_state_and_suppress_server_details(self, run):
         run.return_value = subprocess.CompletedProcess([], 1, '', 'ERROR:  42501\nsecret details')
         db = object.__new__(LocalDB)
+        db.container = CONTAINER
         with self.assertRaises(SqlError) as caught:
             db.execute('SELECT 1')
         self.assertEqual(caught.exception.state, '42501')
@@ -104,12 +132,31 @@ class HarnessGuards(unittest.TestCase):
     @patch('local_db.subprocess.run')
     def test_actor_is_scoped_to_one_transaction(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, '[]\n', '')
-        object.__new__(LocalDB).execute('SELECT 1', actor='00000000-0000-4000-8000-000000000001')
+        db = object.__new__(LocalDB)
+        db.container = CONTAINER
+        db.execute('SELECT 1', actor='00000000-0000-4000-8000-000000000001')
         sql = run.call_args.kwargs['input']
         self.assertTrue(sql.startswith('BEGIN;'))
         self.assertIn('SET LOCAL ROLE "authenticated"', sql)
         self.assertIn('request.jwt.claims', sql)
         self.assertTrue(sql.endswith(';COMMIT;'))
+
+    def test_staging_lab_requires_an_explicit_local_target(self):
+        info = self.info()
+        info["Name"] = "/supabase_db_" + STAGING_PROJECT
+        info["Config"]["Labels"]["com.supabase.cli.project"] = STAGING_PROJECT
+        validate_container(info, STAGING_PROJECT)
+        with self.assertRaises(Blocked):
+            validate_container(info)
+        with self.assertRaises(Blocked):
+            validate_container(info, "unapproved-project")
+
+    def test_staging_install_artifacts_are_current(self):
+        check = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "scripts/security/build_staging_sql.py"), "--check"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(check.returncode, 0, check.stderr)
 
     @patch('local_db.subprocess.run')
     def test_absent_local_supabase_is_blocked_not_skipped(self, run):

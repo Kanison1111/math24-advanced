@@ -21,6 +21,7 @@ ASSETS = {
     "/": ("sandbox/lobby.html", "text/html"),
     "/lobby.js": ("sandbox/lobby.js", "text/javascript"),
     "/multiplayer.css": ("multiplayer.css", "text/css"),
+    "/math24-rules.js": ("math24-rules.js", "text/javascript"),
     "/index.html": ("index.html", "text/html"),
     "/multiplayer.html": ("multiplayer.html", "text/html"),
     "/multiplayer.js": ("multiplayer.js", "text/javascript"),

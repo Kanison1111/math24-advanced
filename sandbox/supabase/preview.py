@@ -33,7 +33,7 @@ def public_key(key):
         return False
 
 
-def config_for(url, key, mapping):
+def config_for(url, key, mapping, *, match_url=None, admissions=False):
     match = re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})", url)
     if not match or not 1024 <= int(match[1]) <= 65535:
         raise ValueError("Use the HTTP endpoint of the dedicated loopback Local Supabase.")
@@ -46,13 +46,25 @@ def config_for(url, key, mapping):
     fields = {}
     for name, expected in (("rooms", ROOM_KEYS), ("members", MEMBER_KEYS)):
         columns = mapping.get(name)
+        if name == "rooms" and isinstance(columns, dict) and "hostRole" in columns:
+            expected = expected | {"hostRole"}
+            if columns["hostRole"] != "host_role":
+                raise ValueError("Use host_role only after applying the reviewed local migration.")
         if not isinstance(columns, dict) or set(columns) != expected or any(
             not isinstance(column, str) or not re.fullmatch(r"[a-z_][a-z0-9_]*", column)
             for column in columns.values()
         ) or len(set(columns.values())) != len(expected):
             raise ValueError("Map every UI field to a distinct reviewed column.")
         fields[name] = columns
-    return {"url": url, "key": key, "fields": fields}
+    config = {"url": url, "key": key, "fields": fields}
+    if match_url:
+        port = re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})", match_url)
+        if not port or not 1024 <= int(port[1]) <= 65535:
+            raise ValueError("Use a loopback match service endpoint.")
+        config["matchUrl"] = match_url
+    if match_url or admissions:
+        config["admissions"] = True
+    return config
 
 
 class PreviewHandler(Handler):
@@ -99,6 +111,14 @@ def verify_local_mapping(db, config, baseline_hash):
     marker = db.rows("SELECT sha256, verified FROM math24_security_harness.baseline")
     if marker != [{"sha256": baseline_hash, "verified": True}]:
         raise Blocked("Restore and verify the same baseline before opening the preview.")
+    if config.get("admissions") and db.rows(
+        "SELECT to_regprocedure('public.math24_issue_invite(uuid)') IS NOT NULL AS enabled"
+    ) != [{"enabled": True}]:
+        raise Blocked("Apply the reviewed admission migration before enabling invitations.")
+    if config.get("matchUrl") and db.rows(
+        "SELECT to_regprocedure('public.math24_match_state(uuid,uuid)') IS NOT NULL AS enabled"
+    ) != [{"enabled": True}]:
+        raise Blocked("Apply the reviewed match migration before enabling the match service.")
     for name, table in (("rooms", "math24_rooms"), ("members", "math24_room_members")):
         columns = db.rows(
             "SELECT column_name FROM information_schema.columns WHERE table_schema='public' "
@@ -122,6 +142,8 @@ def main():
             os.environ.get("MATH24_LOCAL_SUPABASE_URL", "http://127.0.0.1:54321"),
             os.environ.get("MATH24_LOCAL_SUPABASE_PUBLISHABLE_KEY", ""),
             mapping,
+            match_url=os.environ.get("MATH24_LOCAL_MATCH_URL"),
+            admissions=os.environ.get("MATH24_LOCAL_ADMISSIONS") == "1",
         )
     except ValueError as error:
         parser.error(str(error))
